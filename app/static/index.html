@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sign and verify PDFs with a private, local document registry.">
+  <title>DuxDocx — Local document verification</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="DuxDocx home"><span class="brand-mark" aria-hidden="true">D</span>DuxDocx</a>
+    <span class="local-badge"><span class="status-dot" aria-hidden="true"></span>Local workspace</span>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">YOUR DOCUMENTS. YOUR DEVICE.</p>
+      <h1 id="page-title">A little proof.<br>A lot of certainty.</h1>
+      <p class="intro-copy">Sign a PDF, then check that its contents haven't changed.
+        Your files and signing keys stay on this computer.</p>
+      <div class="feature-line"><span>SHA-256 fingerprint</span><span>RSA digital signature</span><span>No cloud connection</span></div>
+    </section>
+
+    <section class="workflow" aria-label="Document tools">
+      <article class="tool-card">
+        <div class="card-heading"><span class="step">01</span><span class="eyebrow">CREATE A RECORD</span></div>
+        <h2>Sign a document</h2>
+        <p class="card-copy">Register an original PDF with a fingerprint and a digital signature.</p>
+        <form id="sign-form">
+          <label class="file-label" for="sign-file">Original PDF</label>
+          <div class="file-box">
+            <input type="file" id="sign-file" name="file" accept=".pdf,application/pdf" required aria-describedby="sign-hint sign-selection">
+            <p id="sign-selection" class="selection">Choose a PDF to get started.</p>
+          </div>
+          <p id="sign-hint" class="hint">PDF only · Up to 10 MB</p>
+          <button type="submit" class="button button-primary">Sign &amp; register</button>
+        </form>
+        <section id="sign-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
+      </article>
+
+      <article class="tool-card">
+        <div class="card-heading"><span class="step">02</span><span class="eyebrow">CHECK A DOCUMENT</span></div>
+        <h2>Verify a document</h2>
+        <p class="card-copy">Compare a PDF with your local records and validate its signature.</p>
+        <form id="verify-form">
+          <label class="file-label" for="verify-file">PDF to verify</label>
+          <div class="file-box">
+            <input type="file" id="verify-file" name="file" accept=".pdf,application/pdf" required aria-describedby="verify-hint verify-selection">
+            <p id="verify-selection" class="selection">Choose a PDF to check.</p>
+          </div>
+          <p id="verify-hint" class="hint">PDF only · Up to 10 MB</p>
+          <button type="submit" class="button button-secondary">Verify document</button>
+        </form>
+        <section id="verify-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
+      </article>
+    </section>
+
+    <aside class="privacy-note">
+      <span class="note-mark" aria-hidden="true">i</span>
+      <p><strong>Your PDF stays yours.</strong> DuxDocx keeps a hash, signature, filename, size, and timestamp.
+        It does not keep a permanent copy of your PDF or change the original file.</p>
+    </aside>
+
+    <section class="registry" aria-labelledby="registry-title">
+      <div class="registry-heading">
+        <div><p class="eyebrow">ON THIS COMPUTER</p><h2 id="registry-title">Local registry</h2></div>
+        <button type="button" id="refresh-registry" class="button button-small">Refresh records</button>
+      </div>
+      <p class="registry-caption">Your 50 most recent records. A record shows when a file was signed; upload it above to verify it now.</p>
+      <p id="registry-status" class="empty-state" role="status" aria-live="polite">Loading your local records…</p>
+      <div id="registry-table-wrap" class="table-wrap" hidden>
+        <table>
+          <caption class="visually-hidden">Recently signed PDFs in the local registry</caption>
+          <thead><tr><th scope="col">Document</th><th scope="col">SHA-256 fingerprint</th><th scope="col">Registered</th><th scope="col">Size</th></tr></thead>
+          <tbody id="registry-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <noscript><p class="no-script">Enable JavaScript in your browser to sign and verify PDFs.</p></noscript>
+  </main>
+
+  <footer><span>DuxDocx <span class="version">/ MVP 0.1</span></span><span>Verification proves a match to this registry, not the author's identity.</span></footer>
+</body>
+</html>
