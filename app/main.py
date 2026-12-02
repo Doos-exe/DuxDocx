@@ -70,7 +70,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self'; style-src 'self'; "
-            "connect-src 'self'; img-src 'self'; object-src 'none'; "
+            "connect-src 'self'; img-src 'self'; object-src 'none'; frame-src blob:; "
             "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         )
         response.headers["X-Content-Type-Options"] = "nosniff"

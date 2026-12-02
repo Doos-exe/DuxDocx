@@ -4,85 +4,115 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Sign and verify PDFs with a private, local document registry.">
-  <title>DuxDocx — Local document verification</title>
+  <title>DuxDocx — Sign and verify</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#sign">Skip to document tools</a>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="DuxDocx home"><span class="brand-mark" aria-hidden="true">D</span>DuxDocx</a>
-    <span class="local-badge"><span class="status-dot" aria-hidden="true"></span>Local workspace</span>
+    <div class="header-inner">
+      <a class="brand header-brand" href="#home" aria-label="DuxDocx home"><img src="/static/favicon.svg" alt="" width="36" height="36"><span>DuxDocx</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#about" data-nav="about">About</a>
+        <a href="#registry" data-nav="registry">Database</a>
+        <button type="button" id="open-guide" aria-haspopup="dialog">Docx</button>
+        <a href="#sign" data-nav="sign">Sign</a>
+      </nav>
+    </div>
   </header>
-
   <main>
-    <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow">YOUR DOCUMENTS. YOUR DEVICE.</p>
-      <h1 id="page-title">A little proof.<br>A lot of certainty.</h1>
-      <p class="intro-copy">Sign a PDF, then check that its contents haven't changed.
-        Your files and signing keys stay on this computer.</p>
-      <div class="feature-line"><span>SHA-256 fingerprint</span><span>RSA digital signature</span><span>No cloud connection</span></div>
-    </section>
-
-    <section class="workflow" aria-label="Document tools">
-      <article class="tool-card">
-        <div class="card-heading"><span class="step">01</span><span class="eyebrow">CREATE A RECORD</span></div>
-        <h2>Sign a document</h2>
-        <p class="card-copy">Register an original PDF with a fingerprint and a digital signature.</p>
-        <form id="sign-form">
-          <label class="file-label" for="sign-file">Original PDF</label>
-          <div class="file-box">
-            <input type="file" id="sign-file" name="file" accept=".pdf,application/pdf" required aria-describedby="sign-hint sign-selection">
-            <p id="sign-selection" class="selection">Choose a PDF to get started.</p>
+    <section id="home" class="landing" aria-labelledby="page-title">
+      <div class="hero-layout">
+        <div class="document-art" aria-hidden="true">
+          <div class="paper paper-back"></div>
+          <div class="paper paper-front">
+            <span class="paper-label">DUXDOCX / ORIGINAL</span>
+            <span class="paper-title">A document.<br>A little certainty.</span>
+            <span class="paper-rule"></span><span class="paper-rule"></span><span class="paper-rule short"></span>
+            <span class="paper-signature">Dux.</span><span class="paper-foot">SIGNED &amp; SEALED</span>
           </div>
-          <p id="sign-hint" class="hint">PDF only · Up to 10 MB</p>
-          <button type="submit" class="button button-primary">Sign &amp; register</button>
-        </form>
-        <section id="sign-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
-      </article>
-
-      <article class="tool-card">
-        <div class="card-heading"><span class="step">02</span><span class="eyebrow">CHECK A DOCUMENT</span></div>
-        <h2>Verify a document</h2>
-        <p class="card-copy">Compare a PDF with your local records and validate its signature.</p>
-        <form id="verify-form">
-          <label class="file-label" for="verify-file">PDF to verify</label>
-          <div class="file-box">
-            <input type="file" id="verify-file" name="file" accept=".pdf,application/pdf" required aria-describedby="verify-hint verify-selection">
-            <p id="verify-selection" class="selection">Choose a PDF to check.</p>
-          </div>
-          <p id="verify-hint" class="hint">PDF only · Up to 10 MB</p>
-          <button type="submit" class="button button-secondary">Verify document</button>
-        </form>
-        <section id="verify-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
-      </article>
-    </section>
-
-    <aside class="privacy-note">
-      <span class="note-mark" aria-hidden="true">i</span>
-      <p><strong>Your PDF stays yours.</strong> DuxDocx keeps a hash, signature, filename, size, and timestamp.
-        It does not keep a permanent copy of your PDF or change the original file.</p>
-    </aside>
-
-    <section class="registry" aria-labelledby="registry-title">
-      <div class="registry-heading">
-        <div><p class="eyebrow">ON THIS COMPUTER</p><h2 id="registry-title">Local registry</h2></div>
-        <button type="button" id="refresh-registry" class="button button-small">Refresh records</button>
+          <div class="lock-seal"><svg viewBox="0 0 32 32" fill="none"><rect x="7" y="14" width="18" height="14" rx="3"/><path d="M11 14V9a5 5 0 0 1 10 0v5M16 20v3"/></svg></div>
+        </div>
+        <div class="hero-copy">
+          <h1 id="page-title" class="brand hero-brand"><img src="/static/favicon.svg" alt="" width="100" height="100"><span>DuxDocx</span></h1>
+          <p class="hero-tagline">Sign and Verify</p>
+          <p class="hero-description">Your documents. A signature you can trust.<br>All right here, on your device.</p>
+          <a class="text-link" href="#sign">Start with a document <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
-      <p class="registry-caption">Your 50 most recent records. A record shows when a file was signed; upload it above to verify it now.</p>
-      <p id="registry-status" class="empty-state" role="status" aria-live="polite">Loading your local records…</p>
-      <div id="registry-table-wrap" class="table-wrap" hidden>
-        <table>
-          <caption class="visually-hidden">Recently signed PDFs in the local registry</caption>
-          <thead><tr><th scope="col">Document</th><th scope="col">SHA-256 fingerprint</th><th scope="col">Registered</th><th scope="col">Size</th></tr></thead>
-          <tbody id="registry-body"></tbody>
-        </table>
+      <a class="scroll-cue" href="#about"><span class="scroll-line" aria-hidden="true"></span>Scroll to discover<span aria-hidden="true">↓</span></a>
+      <span class="landing-note"><span class="status-dot" aria-hidden="true"></span>Made to stay local</span>
+    </section>
+
+    <section id="about" class="about-section" aria-labelledby="about-title">
+      <div class="section-kicker"><span>01 / ABOUT DUXDOCX</span><span>A little proof goes a long way.</span></div>
+      <div class="about-grid">
+        <article class="about-copy">
+          <p class="eyebrow">A SIGNATURE. A FINGERPRINT. PEACE OF MIND.</p>
+          <h2 id="about-title">Know your document.<br>Trust what’s inside.</h2>
+          <p>DuxDocx helps you sign a PDF and check that its contents haven’t changed. Every document gets a unique digital fingerprint and a signature, saved in a registry on this computer.</p>
+          <div class="about-steps">
+            <div><span class="step-number">01</span><div><h3>Sign the original</h3><p>Choose your PDF and create a local record. Your original file stays as it is.</p></div></div>
+            <div><span class="step-number">02</span><div><h3>Verify a copy</h3><p>Drop in a PDF to compare its fingerprint and check the signature.</p></div></div>
+            <div><span class="step-number">03</span><div><h3>See where it stands</h3><p>A match means the file is unchanged from the version signed here.</p></div></div>
+          </div>
+          <a class="pill-button dark-button" href="#sign">Try it with a PDF <span aria-hidden="true">↗</span></a>
+          <p class="about-footnote">No account. No cloud upload. Just your local workspace.</p>
+        </article>
+        <aside class="how-card" aria-labelledby="how-title">
+          <div class="how-heading"><p class="eyebrow" id="how-title">HOW IT WORKS</p><button type="button" id="toggle-demo" class="icon-button" aria-label="Pause walkthrough" aria-pressed="false"><span aria-hidden="true">Ⅱ</span></button></div>
+          <div class="demo-stage" aria-hidden="true">
+            <div class="demo-orbit"></div>
+            <div class="demo-sheet"><span class="demo-pdf">PDF</span><span class="demo-rule"></span><span class="demo-rule"></span><span class="demo-rule short"></span><span class="demo-signature">Dux.</span><span class="demo-scan"></span></div>
+            <div class="demo-seal">✓</div><span class="demo-fingerprint">a8f2 · 9c41 · e7b0</span>
+          </div>
+          <div class="demo-captions" aria-hidden="true"><p>One original.<br><em>One unique fingerprint.</em></p><p>Signed here.<br><em>Stored on your device.</em></p><p>A perfect match.<br><em>A little more certainty.</em></p></div>
+          <div class="demo-progress" aria-hidden="true"><span></span><span></span><span></span></div>
+          <p class="demo-note">Choose. Sign. Verify.</p>
+        </aside>
       </div>
     </section>
 
+    <section id="sign" class="sign-section" aria-labelledby="tools-title">
+      <div class="section-kicker"><h2 id="tools-title">02 / YOUR DOCUMENT WORKSPACE</h2><span>PDF files · Up to 10 MB</span></div>
+      <div class="workflow">
+        <article class="tool-card" aria-labelledby="sign-title">
+          <div class="tool-heading"><h3 id="sign-title">Sign a Document</h3><span>01</span></div>
+          <form id="sign-form" class="upload-panel sign-panel" novalidate>
+            <input class="visually-hidden" type="file" id="sign-file" name="file" accept=".pdf,application/pdf" aria-label="Choose a PDF to sign" aria-describedby="sign-selection sign-hint" tabindex="-1">
+            <div class="drop-prompt" id="sign-prompt"><svg class="upload-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M28 5H12a3 3 0 0 0-3 3v32a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3V16L28 5Z"/><path d="M28 5v11h11M24 34V22m-5 5 5-5 5 5"/></svg><p>Drop a File</p><span>Your original, ready to be signed.</span></div>
+            <div class="file-preview" id="sign-preview" hidden><iframe id="sign-pdf" title="Preview of PDF to sign"></iframe><p class="preview-note">Preview unavailable? <a id="sign-preview-link" target="_blank" rel="noopener">Open PDF in a new tab ↗</a></p></div>
+            <section id="sign-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
+            <div class="panel-bottom"><p id="sign-selection" class="selection" aria-live="polite"></p><div class="panel-actions"><button type="button" class="pill-button choose-file" id="sign-choose">Choose a File</button><button type="submit" class="pill-button dark-button" id="sign-submit" hidden>Sign</button></div><p id="sign-hint" class="hint">PDF only · Up to 10 MB</p></div>
+          </form>
+          <p class="tool-caption">A digital signature. An unchanged original.</p>
+        </article>
+        <article class="tool-card" aria-labelledby="verify-title">
+          <div class="tool-heading"><h3 id="verify-title">Verify a Document</h3><span>02</span></div>
+          <form id="verify-form" class="upload-panel verify-panel" novalidate>
+            <input class="visually-hidden" type="file" id="verify-file" name="file" accept=".pdf,application/pdf" aria-label="Choose a PDF to verify" aria-describedby="verify-selection verify-hint" tabindex="-1">
+            <div class="drop-prompt" id="verify-prompt"><svg class="upload-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M28 5H12a3 3 0 0 0-3 3v32a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3V16L28 5Z"/><path d="M28 5v11h11M17 29l5 5 10-11"/></svg><p>Drop a File</p><span>Let’s see if everything matches.</span></div>
+            <div class="file-preview" id="verify-preview" hidden><iframe id="verify-pdf" title="Preview of PDF to verify"></iframe><p class="preview-note">Preview unavailable? <a id="verify-preview-link" target="_blank" rel="noopener">Open PDF in a new tab ↗</a></p></div>
+            <section id="verify-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
+            <div class="panel-bottom"><p id="verify-selection" class="selection" aria-live="polite"></p><div class="panel-actions"><button type="button" class="pill-button choose-file" id="verify-choose">Choose a File</button><button type="submit" class="pill-button dark-button" id="verify-submit" hidden>Verify</button></div><p id="verify-hint" class="hint">PDF only · Up to 10 MB</p></div>
+          </form>
+          <p class="tool-caption">Check the contents. Confirm the signature.</p>
+        </article>
+      </div>
+      <section id="registry" class="registry" aria-labelledby="registry-title">
+        <div class="registry-heading"><div><h2 id="registry-title">Local Registry</h2><p>The 50 most recent documents signed on this computer.</p></div><button type="button" id="refresh-registry" class="pill-button">Refresh <span aria-hidden="true">↻</span></button></div>
+        <p id="registry-status" class="empty-state" role="status" aria-live="polite">Loading your local records…</p>
+        <div id="registry-table-wrap" class="table-wrap" tabindex="0" role="region" aria-label="Local registry records" hidden>
+          <table><caption class="visually-hidden">Recently signed PDFs in the local registry</caption><thead><tr><th scope="col">Document</th><th scope="col">SHA-256 fingerprint</th><th scope="col">Registered</th><th scope="col">Size</th></tr></thead><tbody id="registry-body"></tbody></table>
+        </div>
+      </section>
+      <p class="privacy-note"><span class="status-dot" aria-hidden="true"></span>Your files stay yours. Only the fingerprint, signature, and file details are saved.</p>
+    </section>
     <noscript><p class="no-script">Enable JavaScript in your browser to sign and verify PDFs.</p></noscript>
   </main>
-
-  <footer><span>DuxDocx <span class="version">/ MVP 0.1</span></span><span>Verification proves a match to this registry, not the author's identity.</span></footer>
+  <footer><a href="#home">DuxDocx</a><span>Verification proves a match to this registry, not the author’s identity.</span><span>LOCAL BY DESIGN.</span></footer>
+  <dialog id="document-guide" aria-labelledby="guide-title"><div class="guide-heading"><p class="eyebrow">THE DOCUMENT GUIDE</p><button type="button" id="close-guide" class="icon-button" aria-label="Close document guide">×</button></div><h2 id="guide-title">A note on your documents.</h2><p>DuxDocx currently supports PDF files up to 10 MB. If your document is a Word (.docx) file, export it as a PDF first.</p><h3>Signing doesn’t change your file.</h3><p>It saves a fingerprint and digital signature in this computer’s registry. Keep your original PDF so you can share or verify it later.</p><h3>A match tells you what’s unchanged.</h3><p>Verification checks the exact file contents against the local registry. An unregistered or edited file will not match. This does not prove who authored a document.</p><a class="pill-button dark-button" href="#sign" id="guide-start">Choose a PDF <span aria-hidden="true">↗</span></a></dialog>
 </body>
 </html>

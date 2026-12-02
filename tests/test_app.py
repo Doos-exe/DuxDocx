@@ -345,6 +345,9 @@ class DuxDocxTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("DuxDocx", response.text)
         self.assertIn("frame-ancestors 'none'", response.headers["content-security-policy"])
+        # Native PDF previews are local blob frames; plugins and external frames stay blocked.
+        self.assertIn("frame-src blob:", response.headers["content-security-policy"])
+        self.assertIn("object-src 'none'", response.headers["content-security-policy"])
         for path in ["/static/app.js", "/static/styles.css", "/static/favicon.svg"]:
             self.assertEqual(self.client.get(path).status_code, 200)
         for path in ["/data/keys/private_key.pem", "/keys/private_key.pem", "/data/registry.sqlite3", "/docs", "/redoc"]:

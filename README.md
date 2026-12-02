@@ -50,14 +50,25 @@ single-user local tool, with no accounts or network deployment configuration.
 
 ## Use the application
 
-1. In **Sign a document**, choose a trusted original PDF and click
-   **Sign & register**. The original file is not modified.
-2. In **Verify a document**, select a PDF and click **Verify document**.
+Scroll down from the landing page to **About** for an animated walkthrough.
+The logo moves into the fixed header as you scroll; reduced-motion preferences
+are respected. Use **Sign** to jump to the document tools, **Database** for the
+local registry, or **Docx** for a short guide to supported documents.
+
+1. In **Sign a Document**, choose or drop a trusted original PDF, review its
+   preview, and click **Sign**. The original file is not modified.
+2. In **Verify a Document**, choose or drop a PDF, then click **Verify**.
 3. **Verified** means its exact bytes match a hash in the local registry and
    the associated signature validates against the local public key.
-4. **Verification failed.** means no hash matches, or the stored signature is
+4. **Verification Failed** means no hash matches, or the stored signature is
    invalid. No match can mean either changed contents or an unregistered file;
    the app cannot distinguish those cases from the uploaded file alone.
+
+Results appear in the upload panel: green for a successful match, red for a
+failed match or an upload error. Use **Choose another File** to start again.
+PDF previews use your browser's local PDF viewer; an **Open PDF in a new tab**
+link is available if embedded previews are unsupported. No document is sent to
+the local server until you click **Sign** or **Verify**.
 
 Renaming a file does not change its hash. Signing identical bytes again returns
 the original record without overwriting its signature, filename, or timestamp.

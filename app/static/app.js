@@ -94,37 +94,122 @@ async function loadRegistry() {
   }
 }
 
+// Keep each tool's file, preview URL and request state independent.
 for (const action of ["sign", "verify"]) {
-  const form = document.getElementById(action + "-form");
-  const input = document.getElementById(action + "-file");
-  const result = document.getElementById(action + "-result");
-  const selection = document.getElementById(action + "-selection");
+  const byId = (suffix) => document.getElementById(action + "-" + suffix);
+  const form = byId("form");
+  const input = byId("file");
+  const result = byId("result");
+  const selection = byId("selection");
+  const prompt = byId("prompt");
+  const preview = byId("preview");
+  const frame = byId("pdf");
+  const previewLink = byId("preview-link");
+  const choose = byId("choose");
+  const submit = byId("submit");
+  let selectedFile = null;
+  let previewURL = null;
+  let busy = false;
+  let selectionVersion = 0;
+  let dragDepth = 0;
 
-  input.addEventListener("change", () => {
+  function releasePreview() {
+    frame.removeAttribute("src");
+    previewLink.removeAttribute("href");
+    if (previewURL) URL.revokeObjectURL(previewURL);
+    previewURL = null;
+  }
+
+  function renderResult(title, message, success, details = []) {
+    prompt.hidden = true;
+    preview.hidden = true;
+    submit.hidden = true;
+    releasePreview();
+    form.classList.toggle("is-success", success);
+    form.classList.toggle("is-error", !success);
+    choose.textContent = "Choose another File";
+    showResult(result, title, message, success, details);
+  }
+
+  async function selectFile(file, selectionError = null) {
+    if (busy) return;
+    const version = ++selectionVersion;
+    selectedFile = null;
+    releasePreview();
+    form.classList.remove("is-success", "is-error", "drag-over");
     result.hidden = true;
-    const file = input.files[0];
-    selection.textContent = file ? file.name + " · " + formatSize(file.size) : "Choose a PDF.";
+    preview.hidden = true;
+    submit.hidden = true;
+    prompt.hidden = false;
+    selection.textContent = "";
+    choose.textContent = "Choose a File";
+    if (!file && !selectionError) return;
+    let validationError = selectionError || validateFile(file);
+    if (!validationError) {
+      // A PDF suffix alone is not sufficient for a safe local preview.
+      try {
+        if (await file.slice(0, 5).text() !== "%PDF-") validationError = "This file does not contain a PDF. Choose a valid PDF document.";
+      } catch {
+        validationError = "This file could not be read. Please choose it again.";
+      }
+    }
+    if (version !== selectionVersion) return;
+    if (validationError) {
+      renderResult("Unable to use this file", validationError, false);
+      return;
+    }
+    selectedFile = file;
+    // Normalize the MIME type for files dropped from applications that omit it.
+    previewURL = URL.createObjectURL(new Blob([file], { type: "application/pdf" }));
+    frame.src = previewURL + "#toolbar=0&navpanes=0&view=FitH";
+    previewLink.href = previewURL;
+    selection.textContent = file.name + " · " + formatSize(file.size);
+    prompt.hidden = true;
+    preview.hidden = false;
+    submit.hidden = false;
+    choose.textContent = "Change File";
+  }
+
+  choose.addEventListener("click", () => {
+    input.value = "";
+    input.click();
+  });
+  input.addEventListener("change", () => {
+    if (input.files.length) selectFile(input.files[0]);
+  });
+  form.addEventListener("dragenter", (event) => {
+    event.preventDefault();
+    if (busy || !Array.from(event.dataTransfer.types).includes("Files")) return;
+    dragDepth++;
+    form.classList.add("drag-over");
+  });
+  form.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = busy ? "none" : "copy";
+  });
+  form.addEventListener("dragleave", (event) => {
+    event.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) form.classList.remove("drag-over");
+  });
+  form.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dragDepth = 0;
+    form.classList.remove("drag-over");
+    if (busy) return;
+    const files = event.dataTransfer.files;
+    selectFile(files[0], files.length !== 1 ? "Please drop one PDF at a time." : null);
   });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const file = input.files[0];
-    const validationError = validateFile(file);
-    if (validationError) {
-      showResult(result, action === "verify" ? "Verification failed." : "Unable to sign", validationError, false);
-      return;
-    }
-
-    const button = form.querySelector("button[type=submit]");
-    const originalLabel = button.textContent;
-    button.disabled = true;
-    input.disabled = true;
+    if (busy || !selectedFile) return;
+    busy = true;
+    choose.disabled = submit.disabled = input.disabled = true;
     form.setAttribute("aria-busy", "true");
-    button.textContent = action === "sign" ? "Signing…" : "Verifying…";
-    result.hidden = true;
+    submit.textContent = action === "sign" ? "Signing…" : "Verifying…";
     const body = new FormData();
-    body.append("file", file);
-
+    body.append("file", selectedFile);
     try {
       const data = await requestJSON("/api/" + action, {
         method: "POST",
@@ -133,15 +218,14 @@ for (const action of ["sign", "verify"]) {
       });
       if (action === "sign") {
         const record = data.document;
-        showResult(
-          result,
+        renderResult(
           data.already_registered ? "Already registered" : "Document signed",
           data.already_registered
             ? "These exact file contents already have a record. The original record was kept."
             : "The signature and fingerprint are saved in your local registry.",
           true,
           [
-            ["Registered filename", record.filename],
+            ["Registered file", record.filename],
             ["SHA-256", record.sha256, "hash"],
             ["Registered", formatDate(record.created_at)],
           ],
@@ -154,21 +238,120 @@ for (const action of ["sign", "verify"]) {
           ["SHA-256", data.sha256, "hash"],
         ];
         if (data.document) {
-          details.push(["Registered filename", data.document.filename]);
+          details.push(["Registered file", data.document.filename]);
           details.push(["Registered", formatDate(data.document.created_at)]);
         }
-        showResult(result, data.message, data.reason, data.verified, details);
+        renderResult(data.verified ? "Verified" : "Verification Failed", data.reason, data.verified, details);
       }
     } catch (error) {
-      showResult(result, action === "verify" ? "Verification failed." : "Unable to sign", error.message, false);
+      renderResult(action === "verify" ? "Unable to verify" : "Unable to sign", error.message, false);
     } finally {
-      button.disabled = false;
-      input.disabled = false;
-      button.textContent = originalLabel;
+      busy = false;
+      choose.disabled = submit.disabled = input.disabled = false;
+      submit.textContent = action === "sign" ? "Sign" : "Verify";
       form.removeAttribute("aria-busy");
+      // The submit control is replaced by the result; keep keyboard focus in the tool.
+      if (document.activeElement === submit || document.activeElement === document.body) choose.focus({ preventScroll: true });
     }
+  });
+  window.addEventListener("pagehide", (event) => {
+    // Preserve object URLs when the browser stores this page in its back/forward cache.
+    if (!event.persisted) releasePreview();
   });
 }
 
+// Prevent dropping a file outside a tool from navigating away from the workspace.
+for (const eventName of ["dragover", "drop"]) {
+  window.addEventListener(eventName, (event) => {
+    if (Array.from(event.dataTransfer.types).includes("Files")) event.preventDefault();
+  });
+}
+
+function setupNavigation() {
+  const hero = document.querySelector(".hero-brand");
+  const header = document.querySelector(".header-brand");
+  const about = document.getElementById("about");
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const floating = element("div", undefined, "brand flying-brand");
+  floating.setAttribute("aria-hidden", "true");
+  for (const child of header.children) floating.append(child.cloneNode(true));
+  floating.hidden = true;
+  document.body.append(floating);
+  const links = [...document.querySelectorAll("[data-nav]")];
+  const sections = links.map((link) => document.getElementById(link.dataset.nav));
+  let geometry;
+  let scheduled = false;
+
+  function measure() {
+    const start = hero.getBoundingClientRect();
+    const end = header.getBoundingClientRect();
+    const headerHeight = document.querySelector(".site-header").offsetHeight;
+    geometry = {
+      startX: start.left, startY: start.top + window.scrollY,
+      endX: end.left, endY: end.top, scale: start.width / end.width,
+      distance: Math.max(1, about.offsetTop - headerHeight - 26),
+      headerHeight,
+    };
+    update();
+  }
+  function update() {
+    scheduled = false;
+    if (!geometry) return;
+    const progress = Math.max(0, Math.min(1, window.scrollY / geometry.distance));
+    const inFlight = !motion.matches && progress < 1;
+    document.body.classList.toggle("logo-in-flight", inFlight);
+    floating.hidden = !inFlight;
+    if (inFlight) {
+      const ease = progress * progress * (3 - 2 * progress);
+      const x = geometry.startX + (geometry.endX - geometry.startX) * ease;
+      const y = geometry.startY + (geometry.endY - geometry.startY) * ease;
+      const scale = geometry.scale + (1 - geometry.scale) * ease;
+      floating.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+    }
+    let active = null;
+    for (const section of [...sections].sort((a, b) => a.offsetTop - b.offsetTop)) {
+      if (section.getBoundingClientRect().top <= geometry.headerHeight + 80) active = section.id;
+    }
+    for (const link of links) {
+      if (link.dataset.nav === active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("scroll", () => {
+    if (!scheduled) {
+      scheduled = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+  window.addEventListener("resize", measure);
+  window.addEventListener("pageshow", measure);
+  motion.addEventListener("change", measure);
+  new ResizeObserver(measure).observe(document.querySelector("main"));
+  document.fonts.ready.then(measure);
+  measure();
+
+  const toggleDemo = document.getElementById("toggle-demo");
+  toggleDemo.addEventListener("click", () => {
+    const paused = document.body.classList.toggle("demo-paused");
+    toggleDemo.setAttribute("aria-pressed", String(paused));
+    toggleDemo.setAttribute("aria-label", paused ? "Play walkthrough" : "Pause walkthrough");
+    toggleDemo.firstElementChild.textContent = paused ? "▷" : "Ⅱ";
+  });
+  function updateMotionControl() {
+    toggleDemo.hidden = motion.matches;
+  }
+  motion.addEventListener("change", updateMotionControl);
+  updateMotionControl();
+}
+
+const guide = document.getElementById("document-guide");
+document.getElementById("open-guide").addEventListener("click", () => guide.showModal());
+document.getElementById("close-guide").addEventListener("click", () => guide.close());
+document.getElementById("guide-start").addEventListener("click", () => guide.close());
+guide.addEventListener("click", (event) => {
+  const bounds = guide.getBoundingClientRect();
+  if (event.target === guide && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) guide.close();
+});
+setupNavigation();
 document.getElementById("refresh-registry").addEventListener("click", loadRegistry);
 loadRegistry();
