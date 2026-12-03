@@ -44,13 +44,16 @@ function validateFile(file) {
   return null;
 }
 
-async function requestJSON(url, options = {}) {
-  let response;
+async function requestResponse(url, options = {}) {
   try {
-    response = await fetch(url, { ...options, credentials: "same-origin", cache: "no-store" });
+    return await fetch(url, { ...options, credentials: "same-origin", cache: "no-store" });
   } catch {
     throw new Error("Cannot reach DuxDocx. Check that the local server is running and try again.");
   }
+}
+
+async function requestJSON(url, options = {}) {
+  const response = await requestResponse(url, options);
   let data;
   try {
     data = await response.json();
@@ -95,7 +98,7 @@ async function loadRegistry() {
 }
 
 // Keep each tool's file, preview URL and request state independent.
-for (const action of ["sign", "verify"]) {
+for (const action of ["sign", "verify", "convert"]) {
   const byId = (suffix) => document.getElementById(action + "-" + suffix);
   const form = byId("form");
   const input = byId("file");
@@ -107,8 +110,11 @@ for (const action of ["sign", "verify"]) {
   const previewLink = byId("preview-link");
   const choose = byId("choose");
   const submit = byId("submit");
+  const download = byId("download");
+  const buttonLabel = { sign: "Sign", verify: "Verify", convert: "Convert to Word" }[action];
   let selectedFile = null;
   let previewURL = null;
+  let downloadURL = null;
   let busy = false;
   let selectionVersion = 0;
   let dragDepth = 0;
@@ -118,6 +124,16 @@ for (const action of ["sign", "verify"]) {
     previewLink.removeAttribute("href");
     if (previewURL) URL.revokeObjectURL(previewURL);
     previewURL = null;
+  }
+
+  function releaseDownload() {
+    if (downloadURL) URL.revokeObjectURL(downloadURL);
+    downloadURL = null;
+    if (download) {
+      download.hidden = true;
+      download.removeAttribute("href");
+      download.removeAttribute("download");
+    }
   }
 
   function renderResult(title, message, success, details = []) {
@@ -136,6 +152,7 @@ for (const action of ["sign", "verify"]) {
     const version = ++selectionVersion;
     selectedFile = null;
     releasePreview();
+    releaseDownload();
     form.classList.remove("is-success", "is-error", "drag-over");
     result.hidden = true;
     preview.hidden = true;
@@ -207,10 +224,41 @@ for (const action of ["sign", "verify"]) {
     busy = true;
     choose.disabled = submit.disabled = input.disabled = true;
     form.setAttribute("aria-busy", "true");
-    submit.textContent = action === "sign" ? "Signing…" : "Verifying…";
+    submit.textContent = { sign: "Signing…", verify: "Verifying…", convert: "Converting…" }[action];
     const body = new FormData();
     body.append("file", selectedFile);
     try {
+      if (action === "convert") {
+        const response = await requestResponse("/api/convert", {
+          method: "POST", headers: { "X-DuxDocx-Request": "1" }, body,
+        });
+        if (response.status === 404) {
+          throw new Error("The running server has not loaded the converter. Restart DuxDocx, refresh this page, and choose your PDF again.");
+        }
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(typeof data.detail === "string" ? data.detail : "The PDF could not be converted. Please try again.");
+        }
+        if (response.headers.get("content-type")?.split(";", 1)[0] !== "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+          throw new Error("The converter returned an unexpected file. Please try again.");
+        }
+        const blob = await response.blob();
+        if (!blob.size) throw new Error("The converter returned an empty file. Please try again.");
+        const warnings = JSON.parse(response.headers.get("X-DuxDocx-Warnings") || "[]");
+        renderResult("Word file ready", "Download your document, then review its text and formatting in Word.", true,
+          [["Source pages", response.headers.get("X-DuxDocx-Pages") || "—"]]);
+        if (warnings.length) {
+          const notes = element("ul", undefined, "conversion-warnings");
+          for (const warning of warnings) notes.append(element("li", warning));
+          result.append(notes);
+        }
+        downloadURL = URL.createObjectURL(blob);
+        download.href = downloadURL;
+        const encodedName = response.headers.get("content-disposition")?.match(/filename\*=UTF-8''([^;]+)/i);
+        download.download = encodedName ? decodeURIComponent(encodedName[1]) : "converted.docx";
+        download.hidden = false;
+        return;
+      }
       const data = await requestJSON("/api/" + action, {
         method: "POST",
         headers: { "X-DuxDocx-Request": "1" },
@@ -244,19 +292,25 @@ for (const action of ["sign", "verify"]) {
         renderResult(data.verified ? "Verified" : "Verification Failed", data.reason, data.verified, details);
       }
     } catch (error) {
-      renderResult(action === "verify" ? "Unable to verify" : "Unable to sign", error.message, false);
+      releaseDownload();
+      renderResult("Unable to " + action, error.message, false);
     } finally {
       busy = false;
       choose.disabled = submit.disabled = input.disabled = false;
-      submit.textContent = action === "sign" ? "Sign" : "Verify";
+      submit.textContent = buttonLabel;
       form.removeAttribute("aria-busy");
       // The submit control is replaced by the result; keep keyboard focus in the tool.
-      if (document.activeElement === submit || document.activeElement === document.body) choose.focus({ preventScroll: true });
+      if (document.activeElement === submit || document.activeElement === document.body) {
+        (download && !download.hidden ? download : choose).focus({ preventScroll: true });
+      }
     }
   });
   window.addEventListener("pagehide", (event) => {
     // Preserve object URLs when the browser stores this page in its back/forward cache.
-    if (!event.persisted) releasePreview();
+    if (!event.persisted) {
+      releasePreview();
+      releaseDownload();
+    }
   });
 }
 
@@ -274,7 +328,7 @@ function setupNavigation() {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const floating = element("div", undefined, "brand flying-brand");
   floating.setAttribute("aria-hidden", "true");
-  for (const child of header.children) floating.append(child.cloneNode(true));
+  for (const child of hero.children) floating.append(child.cloneNode(true));
   floating.hidden = true;
   document.body.append(floating);
   const links = [...document.querySelectorAll("[data-nav]")];
@@ -288,8 +342,11 @@ function setupNavigation() {
     const headerHeight = document.querySelector(".site-header").offsetHeight;
     geometry = {
       startX: start.left, startY: start.top + window.scrollY,
-      endX: end.left, endY: end.top, scale: start.width / end.width,
-      distance: Math.max(1, about.offsetTop - headerHeight - 26),
+      endX: end.left, endY: end.top,
+      startSize: parseFloat(getComputedStyle(hero).fontSize),
+      endSize: parseFloat(getComputedStyle(header).fontSize),
+      // Finish the handoff early so the header is settled as About arrives.
+      distance: Math.min(420, Math.max(220, (about.offsetTop - headerHeight) * .55)),
       headerHeight,
     };
     update();
@@ -297,16 +354,24 @@ function setupNavigation() {
   function update() {
     scheduled = false;
     if (!geometry) return;
-    const progress = Math.max(0, Math.min(1, window.scrollY / geometry.distance));
-    const inFlight = !motion.matches && progress < 1;
+    const scrollY = Math.max(0, window.scrollY);
+    const progress = Math.min(1, scrollY / geometry.distance);
+    const animate = !motion.matches;
+    const inFlight = animate && progress > 0 && progress < 1;
+    document.body.classList.toggle("logo-at-home", animate && progress === 0);
     document.body.classList.toggle("logo-in-flight", inFlight);
+    document.body.classList.toggle("logo-docked", animate && progress === 1);
     floating.hidden = !inFlight;
     if (inFlight) {
-      const ease = progress * progress * (3 - 2 * progress);
+      const ease = 1 - Math.pow(1 - progress, 3);
       const x = geometry.startX + (geometry.endX - geometry.startX) * ease;
-      const y = geometry.startY + (geometry.endY - geometry.startY) * ease;
-      const scale = geometry.scale + (1 - geometry.scale) * ease;
-      floating.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+      const startY = geometry.startY - scrollY;
+      const y = startY + (geometry.endY - startY) * ease;
+      const size = geometry.startSize + (geometry.endSize - geometry.startSize) * ease;
+      // Render the SVG and glyphs at their displayed size. Scaling a small
+      // compositor layer up to hero size made the original landing title blur.
+      floating.style.fontSize = size + "px";
+      floating.style.transform = "translate(" + x + "px," + y + "px)";
     }
     let active = null;
     for (const section of [...sections].sort((a, b) => a.offsetTop - b.offsetTop)) {
@@ -330,6 +395,34 @@ function setupNavigation() {
   document.fonts.ready.then(measure);
   measure();
 
+  const revealTargets = [...about.querySelectorAll(".section-kicker, .about-copy, .how-card")];
+  let revealObserver;
+  function revealAbout() {
+    revealObserver?.disconnect();
+    if (motion.matches || !("IntersectionObserver" in window)) {
+      for (const target of revealTargets) target.classList.add("is-revealed");
+      return;
+    }
+    revealObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          revealObserver.unobserve(entry.target);
+        }
+      }
+    }, { threshold: .12, rootMargin: "0px 0px -24px 0px" });
+    for (const target of revealTargets) {
+      target.classList.add("scroll-reveal");
+      if (!target.classList.contains("is-revealed")) revealObserver.observe(target);
+    }
+  }
+  // Keyboard navigation must never land on an unrevealed control.
+  about.addEventListener("focusin", (event) => {
+    event.target.closest(".scroll-reveal")?.classList.add("is-revealed");
+  });
+  motion.addEventListener("change", revealAbout);
+  revealAbout();
+
   const toggleDemo = document.getElementById("toggle-demo");
   toggleDemo.addEventListener("click", () => {
     const paused = document.body.classList.toggle("demo-paused");
@@ -344,14 +437,6 @@ function setupNavigation() {
   updateMotionControl();
 }
 
-const guide = document.getElementById("document-guide");
-document.getElementById("open-guide").addEventListener("click", () => guide.showModal());
-document.getElementById("close-guide").addEventListener("click", () => guide.close());
-document.getElementById("guide-start").addEventListener("click", () => guide.close());
-guide.addEventListener("click", (event) => {
-  const bounds = guide.getBoundingClientRect();
-  if (event.target === guide && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) guide.close();
-});
 setupNavigation();
 document.getElementById("refresh-registry").addEventListener("click", loadRegistry);
 loadRegistry();

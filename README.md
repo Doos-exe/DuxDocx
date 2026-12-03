@@ -2,6 +2,7 @@
 
 A local-first PDF signing and verification MVP built with Python, FastAPI,
 Uvicorn, cryptography, python-multipart, SQLite, and plain HTML/CSS/JavaScript.
+Includes a custom local PDF-to-DOCX converter using pdfminer.six for PDF parsing.
 
 Sign an original PDF to record its SHA-256 hash and RSA signature. Upload it
 again to see **Verified** or **Verification failed.** All document processing
@@ -53,7 +54,7 @@ single-user local tool, with no accounts or network deployment configuration.
 Scroll down from the landing page to **About** for an animated walkthrough.
 The logo moves into the fixed header as you scroll; reduced-motion preferences
 are respected. Use **Sign** to jump to the document tools, **Database** for the
-local registry, or **Docx** for a short guide to supported documents.
+local registry, or **Docx** to convert PDF text into an editable Word document.
 
 1. In **Sign a Document**, choose or drop a trusted original PDF, review its
    preview, and click **Sign**. The original file is not modified.
@@ -68,7 +69,7 @@ Results appear in the upload panel: green for a successful match, red for a
 failed match or an upload error. Use **Choose another File** to start again.
 PDF previews use your browser's local PDF viewer; an **Open PDF in a new tab**
 link is available if embedded previews are unsupported. No document is sent to
-the local server until you click **Sign** or **Verify**.
+the local server until you click **Sign**, **Verify**, or **Convert to Word**.
 
 Renaming a file does not change its hash. Signing identical bytes again returns
 the original record without overwriting its signature, filename, or timestamp.
@@ -77,9 +78,48 @@ Different files can share a filename because records are identified by hash.
 The local registry displays the 50 most recent records. Timestamps are stored
 in UTC and shown in the browser's local timezone.
 
+## Convert PDF to Word
+
+1. Open **Docx**, choose or drop a PDF, and click **Convert to Word**.
+2. When **Word file ready** appears, click **Download DOCX**.
+3. Open the downloaded file in Word or another DOCX editor and review the result.
+
+After updating an existing installation, install the new dependency with
+`.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then restart
+the server.
+
+This is DuxDocx's own conversion pipeline: **pdfminer.six** (MIT licensed) reads
+the PDF's text, font properties, and positions. `app/converter.py` joins wrapped
+lines, separates paragraphs using indentation/spacing/font changes, detects
+larger headings, and writes a DOCX ZIP package containing WordprocessingML using
+Python's standard library. It does not use pdf2docx, Microsoft Word automation,
+an API key, a subscription, or an external conversion service.
+
+The first version supports selectable text, basic font sizes, bold/italics,
+paragraphs, and source page boundaries/sizes. Fonts are normalized to Calibri.
+Text reflows when edited, so the resulting pagination may differ from the PDF.
+Lists remain plain text. Images, drawings, columns, and table layouts are not
+recreated. Some fonts may not decode correctly; check any reported warnings.
+
+Scanned/blank PDFs with no readable text are rejected with an OCR explanation.
+For mixed documents, pages without selectable text get visible placeholders
+and a warning identifying the pages. OCR and password-protected/encrypted PDFs
+are not supported in this version.
+
+Conversion accepts up to **10 MB**, **50 pages**, and **500,000 extracted
+characters**. One conversion runs at a time, in a separate process with a
+**45-second timeout**. Over-limit files are rejected rather than silently
+truncated. These are practical limits for this local MVP, not a hardened PDF
+sandbox. A timed-out conversion process is terminated.
+
+No conversion record is added to the signing registry. Uploads and generated
+DOCX files are not permanently saved by the server; only your browser's
+download saves the result. The DOCX is a new file and does not carry the
+original PDF's registered signature.
+
 ## File validation and privacy
 
-- Both endpoints accept one PDF of at most **10 MB**, defined here as
+- All upload endpoints accept one PDF of at most **10 MB**, defined here as
   **10,485,760 bytes (10 MiB)**.
 - The server checks the extension, supplied MIME type, PDF version header, and
   final `%%EOF` marker. Empty, oversized, and incorrectly formatted uploads
@@ -152,6 +192,9 @@ app/
   crypto.py                   # RSA key lifecycle and signing/verification
   registry.py                 # SQLite metadata registry
   uploads.py                  # Bounded upload parsing, PDF screening, SHA-256
+  converter.py                # Custom paragraph reconstruction and DOCX writer
+  conversion.py               # Conversion process, timeout, download response
+  conversion_worker.py        # Disposable local converter process
   static/
     index.html
     styles.css
@@ -159,6 +202,8 @@ app/
     favicon.svg
 tests/
   test_app.py                 # Synthetic PDFs and disposable test storage
+  test_converter.py           # Real PDF conversion, DOCX contents, API errors
+  browser_converter.mjs       # Optional Chrome upload/download smoke check
 .gitignore
 requirements.txt              # Runtime dependencies
 requirements-dev.txt          # Runtime dependencies plus the HTTP test client
@@ -174,6 +219,7 @@ data/                         # Generated at runtime, never committed
 | GET | /api/documents | Up to 50 recent records (no signatures or keys) |
 | POST | /api/sign | Sign the multipart file field named `file` |
 | POST | /api/verify | Verify the multipart file field named `file` |
+| POST | /api/convert | Convert the multipart `file` PDF into a DOCX download |
 
 Upload requests require the header `X-DuxDocx-Request: 1`; the frontend adds
 it automatically. Browser uploads must originate from the same local origin.
@@ -192,6 +238,12 @@ that Boolean, not just the HTTP status. Invalid uploads use 400/415, oversized
 uploads use 413, disallowed requests use 403, a damaged duplicate signature
 uses 409, and local storage errors use 503.
 
+Conversion returns HTTP 200 with the DOCX MIME type and an attachment filename.
+`X-DuxDocx-Pages` contains the source page count; `X-DuxDocx-Warnings` is a JSON
+array of review notes. Unsupported/unreadable PDFs and conversion timeouts use
+422; an already-busy converter uses 429. Upload validation uses the same
+400/403/413/415 responses as the signing tools.
+
 ## Checks
 
 From the repository root:
@@ -208,6 +260,9 @@ Coverage includes signing, independent RSA verification, changed and unknown
 files, duplicate handling, invalid signatures, restart persistence, missing or
 corrupted keys, non-PDF files, exact size boundaries, streamed size limits,
 local browser protections, and storage errors.
+Conversion checks cover extracted text/styles, paragraph joining, DOCX package
+structure, page boundaries, mixed/scanned documents, size/page/text limits,
+download headers, malformed PDFs, timeout recovery, and registry isolation.
 
 If Node.js is available, JavaScript syntax can also be checked without installing
 any frontend dependencies:
@@ -216,6 +271,17 @@ any frontend dependencies:
 node --check app/static/app.js
 ```
 
+On Windows with Node 22+ and Chrome installed, run the optional browser check:
+
+```powershell
+node tests/browser_converter.mjs
+```
+
+It starts a temporary local server and headless Chrome, tests conversion,
+download, scanned-file errors, retry, and mobile layout, then stops both.
+The printed temporary folder contains synthetic test PDFs, the downloaded DOCX,
+and a mobile screenshot for inspection. It never uses the real `data/` folder.
+
 ## Reference
 
 The signing implementation follows the
@@ -223,3 +289,6 @@ The signing implementation follows the
 Multipart uploads use Starlette's parser and python-multipart; FastAPI's
 [file upload guide](https://fastapi.tiangolo.com/tutorial/request-files/) explains
 the underlying upload behavior.
+PDF parsing uses [pdfminer.six](https://github.com/pdfminer/pdfminer.six),
+whose [layout documentation](https://pdfminersix.readthedocs.io/en/latest/topic/converting_pdf_to_text.html)
+describes the text boxes, lines, and characters consumed by our converter.

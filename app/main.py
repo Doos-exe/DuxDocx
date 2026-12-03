@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.crypto import load_or_create_keys, sign_digest, verify_digest
+from app.conversion import convert_upload
 from app.registry import Registry
 from app.uploads import PDFUpload, read_pdf
 
@@ -163,6 +164,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     async def verify(request: Request):
         upload = await read_pdf(request)
         return await run_in_threadpool(verify_pdf, request, upload)
+
+    @application.post("/api/convert")
+    async def convert(request: Request):
+        upload = await read_pdf(request, retain_content=True)
+        return await run_in_threadpool(convert_upload, upload)
 
     application.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return application

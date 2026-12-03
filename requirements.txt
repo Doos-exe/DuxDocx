@@ -4,3 +4,5 @@ cryptography==51.0.0
 python-multipart==0.0.34
 # Pin the multipart parser version used and tested by this MVP.
 starlette==1.10.0
+# PDF parsing only; paragraph reconstruction and DOCX writing live in app/converter.py.
+pdfminer.six==20260107

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Sign and verify PDFs with a private, local document registry.">
-  <title>DuxDocx — Sign and verify</title>
+  <meta name="description" content="Sign, verify, and convert PDFs to editable Word documents on your computer.">
+  <title>DuxDocx — Sign, verify, and convert</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/app.js" defer></script>
@@ -17,7 +17,7 @@
       <nav aria-label="Main navigation">
         <a href="#about" data-nav="about">About</a>
         <a href="#registry" data-nav="registry">Database</a>
-        <button type="button" id="open-guide" aria-haspopup="dialog">Docx</button>
+        <a href="#docx" data-nav="docx">Docx</a>
         <a href="#sign" data-nav="sign">Sign</a>
       </nav>
     </div>
@@ -110,9 +110,35 @@
       </section>
       <p class="privacy-note"><span class="status-dot" aria-hidden="true"></span>Your files stay yours. Only the fingerprint, signature, and file details are saved.</p>
     </section>
-    <noscript><p class="no-script">Enable JavaScript in your browser to sign and verify PDFs.</p></noscript>
+    <section id="docx" class="docx-section" aria-labelledby="docx-title">
+      <div class="section-kicker"><h2 id="docx-title">03 / PDF TO WORD</h2><span>Local conversion · No account needed</span></div>
+      <div class="converter-layout">
+        <div class="converter-intro">
+          <p class="eyebrow">GIVE YOUR WORDS A NEW HOME.</p>
+          <h3>From PDF.<br>Back to editable.</h3>
+          <p>Turn selectable PDF text into a Word document you can edit. DuxDocx rebuilds paragraphs and carries over basic text size, bold, and italics.</p>
+          <ul class="conversion-notes">
+            <li>Best for simple documents with selectable text.</li>
+            <li>Images, drawings, columns, and table layouts aren’t recreated. Review the formatting in Word.</li>
+            <li>Scanned pages need OCR, which isn’t included yet.</li>
+          </ul>
+          <p class="tool-caption">Conversion creates a new file. The original PDF’s signature does not apply to the Word document.</p>
+        </div>
+        <article class="tool-card" aria-labelledby="convert-title">
+          <div class="tool-heading"><h3 id="convert-title">Convert a PDF</h3><span>PDF → DOCX</span></div>
+          <form id="convert-form" class="upload-panel convert-panel" novalidate>
+            <input class="visually-hidden" type="file" id="convert-file" name="file" accept=".pdf,application/pdf" aria-label="Choose a PDF to convert" aria-describedby="convert-selection convert-hint" tabindex="-1">
+            <div class="drop-prompt" id="convert-prompt"><svg class="upload-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M28 5H12a3 3 0 0 0-3 3v32a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3V16L28 5Z"/><path d="M28 5v11h11M16 29h16m-5-5 5 5-5 5"/></svg><p>Drop a PDF</p><span>An editable Word file starts here.</span></div>
+            <div class="file-preview" id="convert-preview" hidden><iframe id="convert-pdf" title="Preview of PDF to convert"></iframe><p class="preview-note">Preview unavailable? <a id="convert-preview-link" target="_blank" rel="noopener">Open PDF in a new tab ↗</a></p></div>
+            <section id="convert-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
+            <div class="panel-bottom"><p id="convert-selection" class="selection" aria-live="polite"></p><div class="panel-actions"><button type="button" class="pill-button choose-file" id="convert-choose">Choose a File</button><button type="submit" class="pill-button dark-button" id="convert-submit" hidden>Convert to Word</button><a class="pill-button dark-button" id="convert-download" hidden>Download DOCX <span aria-hidden="true">↓</span></a></div><p id="convert-hint" class="hint">PDF only · Up to 10 MB · Up to 50 pages</p></div>
+          </form>
+          <p class="tool-caption">Processed on your computer. No conversion history or uploaded files are saved.</p>
+        </article>
+      </div>
+    </section>
+    <noscript><p class="no-script">Enable JavaScript in your browser to sign, verify, and convert PDFs.</p></noscript>
   </main>
   <footer><a href="#home">DuxDocx</a><span>Verification proves a match to this registry, not the author’s identity.</span><span>LOCAL BY DESIGN.</span></footer>
-  <dialog id="document-guide" aria-labelledby="guide-title"><div class="guide-heading"><p class="eyebrow">THE DOCUMENT GUIDE</p><button type="button" id="close-guide" class="icon-button" aria-label="Close document guide">×</button></div><h2 id="guide-title">A note on your documents.</h2><p>DuxDocx currently supports PDF files up to 10 MB. If your document is a Word (.docx) file, export it as a PDF first.</p><h3>Signing doesn’t change your file.</h3><p>It saves a fingerprint and digital signature in this computer’s registry. Keep your original PDF so you can share or verify it later.</p><h3>A match tells you what’s unchanged.</h3><p>Verification checks the exact file contents against the local registry. An unregistered or edited file will not match. This does not prove who authored a document.</p><a class="pill-button dark-button" href="#sign" id="guide-start">Choose a PDF <span aria-hidden="true">↗</span></a></dialog>
 </body>
 </html>

@@ -21,6 +21,7 @@ class PDFUpload:
     filename: str
     digest: bytes
     size_bytes: int
+    content: bytes = b""
 
 
 class _BodyTooLarge(MultiPartException):
@@ -34,7 +35,7 @@ class _PDFMultipartParser(MultiPartParser):
         self.complete = True
 
 
-async def read_pdf(request: Request) -> PDFUpload:
+async def read_pdf(request: Request, *, retain_content: bool = False) -> PDFUpload:
     content_type = request.headers.get("content-type", "").split(";", 1)[0].lower()
     if content_type != "multipart/form-data":
         raise HTTPException(415, "Upload one PDF using multipart/form-data.")
@@ -94,6 +95,7 @@ async def read_pdf(request: Request) -> PDFUpload:
         size = 0
         header = b""
         tail = b""
+        content = bytearray()
         while chunk := await upload.read(CHUNK_SIZE):
             size += len(chunk)
             if size > MAX_FILE_SIZE:
@@ -102,6 +104,8 @@ async def read_pdf(request: Request) -> PDFUpload:
                 header = chunk[:16]
             tail = (tail + chunk)[-1024:]
             hasher.update(chunk)
+            if retain_content:
+                content.extend(chunk)
 
         if size == 0:
             raise HTTPException(400, "The PDF is empty.")
@@ -109,7 +113,10 @@ async def read_pdf(request: Request) -> PDFUpload:
         # too. This is format screening, NOT a full PDF parser or malware scan.
         if not re.match(rb"%PDF-(?:1\.[0-7]|2\.0)[\r\n \t]", header) or not tail.rstrip().endswith(b"%%EOF"):
             raise HTTPException(415, "The file does not have a valid PDF header and end marker.")
-        return PDFUpload(filename=filename, digest=hasher.digest(), size_bytes=size)
+        return PDFUpload(
+            filename=filename, digest=hasher.digest(), size_bytes=size,
+            content=bytes(content),
+        )
     finally:
         # Closes and removes temporary upload spools, including rejected files.
         await form.close()
