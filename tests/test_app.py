@@ -99,6 +99,31 @@ class DuxDocxTests(unittest.TestCase):
         self.assertTrue(result["hash_matches"])
         self.assertTrue(result["signature_valid"])
 
+    def test_delete_record_preserves_other_documents_and_changes_verification(self):
+        record = self.upload("/api/sign").json()["document"]
+        other_pdf = make_pdf("Another document")
+        self.upload("/api/sign", other_pdf)
+        url = "/api/documents/" + record["sha256"]
+        self.assertEqual(self.client.delete(url).status_code, 403)
+        self.assertEqual(self.client.delete(url, headers={**HEADERS, "Origin": "https://example.com"}).status_code, 403)
+        self.assertTrue(self.upload("/api/verify").json()["verified"])
+        self.assertEqual(self.client.delete(url, headers=HEADERS).status_code, 200)
+        self.assertFalse(self.upload("/api/verify").json()["verified"])
+        self.assertTrue(self.upload("/api/verify", other_pdf).json()["verified"])
+        self.assertEqual(len(self.client.get("/api/documents").json()["documents"]), 1)
+        self.assertEqual(self.client.delete(url, headers=HEADERS).status_code, 404)
+        self.assertEqual(self.client.delete("/api/documents/invalid", headers=HEADERS).status_code, 400)
+        self.assertEqual(self.upload("/api/sign").status_code, 201)
+
+    def test_database_page_and_all_records(self):
+        response = self.client.get("/database")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Local Registry", response.text)
+        self.assertEqual(self.client.get("/static/database.js").status_code, 200)
+        for number in range(55):
+            self.upload("/api/sign", make_pdf(f"Record {number}"))
+        self.assertEqual(len(self.client.get("/api/documents").json()["documents"]), 55)
+
     def test_modified_and_unknown_files_fail(self):
         self.upload("/api/sign")
         for content in [make_pdf("Modified document"), make_pdf("Never signed")]:

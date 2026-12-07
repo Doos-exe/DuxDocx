@@ -1,6 +1,7 @@
 """FastAPI application. Run on 127.0.0.1 for this single-user local MVP."""
 
 import logging
+import re
 import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -53,7 +54,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @application.middleware("http")
     async def local_browser_protection(request: Request, call_next):
-        if request.method == "POST":
+        if request.method in {"POST", "DELETE"}:
             # A custom header requires cross-origin browsers to preflight.
             # With no CORS permission, external sites cannot use this signer.
             origin = request.headers.get("origin")
@@ -62,7 +63,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 origin is not None and origin != expected_origin
             ):
                 response = JSONResponse(
-                    {"detail": "Submit uploads from the local DuxDocx page."},
+                    {"detail": "Submit requests from the local DuxDocx page."},
                     status_code=403,
                 )
             else:
@@ -98,6 +99,18 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @application.get("/", include_in_schema=False)
     def index():
         return FileResponse(STATIC_DIR / "index.html")
+
+    @application.get("/database", include_in_schema=False)
+    def database():
+        return FileResponse(STATIC_DIR / "database.html")
+
+    @application.delete("/api/documents/{sha256}")
+    def delete_document(sha256: str, request: Request):
+        if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+            raise HTTPException(400, "Invalid document fingerprint.")
+        if not request.app.state.registry.delete(sha256):
+            raise HTTPException(404, "Document not found in the local registry.")
+        return {"message": "Document removed from the local registry."}
 
     @application.get("/api/documents")
     def documents(request: Request):

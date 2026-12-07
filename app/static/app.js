@@ -66,37 +66,6 @@ async function requestJSON(url, options = {}) {
   return data;
 }
 
-async function loadRegistry() {
-  const status = document.getElementById("registry-status");
-  const table = document.getElementById("registry-table-wrap");
-  const body = document.getElementById("registry-body");
-  const refresh = document.getElementById("refresh-registry");
-  refresh.disabled = true;
-  try {
-    const { documents } = await requestJSON("/api/documents");
-    body.replaceChildren();
-    for (const record of documents) {
-      const row = element("tr");
-      row.append(
-        element("td", record.filename),
-        element("td", record.sha256, "hash"),
-        element("td", formatDate(record.created_at)),
-        element("td", formatSize(record.size_bytes)),
-      );
-      body.append(row);
-    }
-    table.hidden = documents.length === 0;
-    status.hidden = documents.length !== 0;
-    status.textContent = "No documents registered yet. Sign your first PDF to create a local record.";
-  } catch (error) {
-    table.hidden = true;
-    status.hidden = false;
-    status.textContent = error.message;
-  } finally {
-    refresh.disabled = false;
-  }
-}
-
 // Keep each tool's file, preview URL and request state independent.
 for (const action of ["sign", "verify", "convert"]) {
   const byId = (suffix) => document.getElementById(action + "-" + suffix);
@@ -278,7 +247,6 @@ for (const action of ["sign", "verify", "convert"]) {
             ["Registered", formatDate(record.created_at)],
           ],
         );
-        await loadRegistry();
       } else {
         const details = [
           ["Hash match", data.hash_matches ? "Matches a registered file" : "No matching record"],
@@ -438,5 +406,3 @@ function setupNavigation() {
 }
 
 setupNavigation();
-document.getElementById("refresh-registry").addEventListener("click", loadRegistry);
-loadRegistry();

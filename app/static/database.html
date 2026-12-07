@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Manage documents in your local DuxDocx registry.">
+  <title>Local Registry ? DuxDocx</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/database.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#registry">Skip to local registry</a>
+  <header class="site-header"><div class="header-inner">
+    <a class="brand header-brand" href="/" aria-label="DuxDocx home"><img src="/static/favicon.svg" alt="" width="36" height="36"><span>DuxDocx</span></a>
+    <nav aria-label="Main navigation"><a href="/#about">About</a><a href="/database" aria-current="page">Database</a><a href="/#docx">Docx</a><a href="/#sign">Sign</a></nav>
+  </div></header>
+  <main class="database-main">
+    <section id="registry" class="registry" aria-labelledby="registry-title">
+      <p class="eyebrow">YOUR LOCAL DATABASE</p>
+      <div class="registry-heading"><div><h1 id="registry-title">Local Registry</h1><p>Documents signed on this computer, newest first.</p></div><button type="button" id="refresh-registry" class="pill-button">Refresh ?</button></div>
+      <p class="database-note">Removing a record means the document will no longer verify here until it is signed again. Your original PDF stays on your computer.</p>
+      <p id="registry-status" class="empty-state" role="status" aria-live="polite">Loading your local records?</p>
+      <div id="registry-table-wrap" class="table-wrap" tabindex="0" role="region" aria-label="Local registry records" hidden>
+        <table><caption class="visually-hidden">Signed PDFs in the local registry</caption><thead><tr><th scope="col">Document</th><th scope="col">SHA-256 fingerprint</th><th scope="col">Registered</th><th scope="col">Size</th><th scope="col">Actions</th></tr></thead><tbody id="registry-body"></tbody></table>
+      </div>
+      <noscript><p>Enable JavaScript to view and manage the local registry.</p></noscript>
+    </section>
+  </main>
+  <footer><a href="/">DuxDocx</a><span>Verification proves a match to this registry, not the author?s identity.</span><span>LOCAL BY DESIGN.</span></footer>
+</body>
+</html>

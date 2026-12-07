@@ -260,3 +260,17 @@ dialog > a { margin-top: 16px; }
   .demo-scan { display: none; }
   #toggle-demo { display: none; }
 }
+
+/* Local registry page */
+.database-main { min-height: calc(100svh - 180px); padding-top: calc(var(--header-height) + 32px); }
+.database-main .registry { margin-top: 0; }
+.registry-heading h1 { font: 36px/1.2 var(--serif); margin: 0 0 8px; }
+.database-note { color: var(--muted); font-size: 12px; margin-bottom: 24px; }
+.database-main table { min-width: 850px; }
+.database-main th:nth-child(1) { width: 23%; }
+.database-main th:nth-child(2) { width: 32%; }
+.database-main th:nth-child(3) { width: 20%; }
+.database-main th:nth-child(4) { width: 10%; }
+.database-main th:nth-child(5) { width: 15%; }
+.delete-record { color: #812e29; border-color: #c99b97; padding: 6px 14px; font-size: 12px; }
+nav a[aria-current="page"] { background: #d9ddd3; }

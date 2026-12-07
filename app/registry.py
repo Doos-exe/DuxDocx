@@ -76,9 +76,14 @@ class Registry:
             ).fetchone()
             return Document(**dict(row)), cursor.rowcount == 1
 
+    def delete(self, sha256: str) -> bool:
+        with closing(self._connect()) as connection, connection:
+            cursor = connection.execute("DELETE FROM documents WHERE sha256 = ?", (sha256,))
+            return cursor.rowcount == 1
+
     def recent(self) -> list[dict]:
         with closing(self._connect()) as connection:
             rows = connection.execute(
-                "SELECT * FROM documents ORDER BY created_at DESC, rowid DESC LIMIT 50"
+                "SELECT * FROM documents ORDER BY created_at DESC, rowid DESC"
             ).fetchall()
         return [Document(**dict(row)).metadata() for row in rows]

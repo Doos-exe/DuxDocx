@@ -16,7 +16,7 @@
       <a class="brand header-brand" href="#home" aria-label="DuxDocx home"><img src="/static/favicon.svg" alt="" width="36" height="36"><span>DuxDocx</span></a>
       <nav aria-label="Main navigation">
         <a href="#about" data-nav="about">About</a>
-        <a href="#registry" data-nav="registry">Database</a>
+        <a href="/database">Database</a>
         <a href="#docx" data-nav="docx">Docx</a>
         <a href="#sign" data-nav="sign">Sign</a>
       </nav>
@@ -101,13 +101,6 @@
           <p class="tool-caption">Check the contents. Confirm the signature.</p>
         </article>
       </div>
-      <section id="registry" class="registry" aria-labelledby="registry-title">
-        <div class="registry-heading"><div><h2 id="registry-title">Local Registry</h2><p>The 50 most recent documents signed on this computer.</p></div><button type="button" id="refresh-registry" class="pill-button">Refresh <span aria-hidden="true">↻</span></button></div>
-        <p id="registry-status" class="empty-state" role="status" aria-live="polite">Loading your local records…</p>
-        <div id="registry-table-wrap" class="table-wrap" tabindex="0" role="region" aria-label="Local registry records" hidden>
-          <table><caption class="visually-hidden">Recently signed PDFs in the local registry</caption><thead><tr><th scope="col">Document</th><th scope="col">SHA-256 fingerprint</th><th scope="col">Registered</th><th scope="col">Size</th></tr></thead><tbody id="registry-body"></tbody></table>
-        </div>
-      </section>
       <p class="privacy-note"><span class="status-dot" aria-hidden="true"></span>Your files stay yours. Only the fingerprint, signature, and file details are saved.</p>
     </section>
     <section id="docx" class="docx-section" aria-labelledby="docx-title">

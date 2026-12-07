@@ -49,6 +49,44 @@ Optional development reload:
 Keep this MVP bound to **127.0.0.1** and use a single server worker. It is a
 single-user local tool, with no accounts or network deployment configuration.
 
+## Open the system after setup
+
+Once Python, the virtual environment, and the required packages are installed,
+follow these steps each time you want to open DuxDocx. You do not need to
+create the virtual environment or install the packages again.
+
+1. Open the project folder in **VS Code**. Choose the folder containing
+   `README.md`, `requirements.txt`, `app/`, and `.venv/`.
+2. Open **Terminal > New Terminal** and choose **PowerShell**. Make sure the
+   terminal is in that same project folder. Run `Get-ChildItem` to check its
+   contents. If you only see another `DuxDocx` folder, enter it first:
+
+   ```powershell
+   cd .\DuxDocx
+   ```
+
+   Run `Get-ChildItem` again and confirm that `app/`, `.venv/`, and
+   `requirements.txt` are listed before continuing.
+3. Start the system by running:
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+   ```
+
+4. Wait until the terminal displays **Application startup complete**, then open
+   **http://127.0.0.1:8000** in your browser.
+5. Keep the terminal open while using the system. To stop it, return to the
+   terminal and press **Ctrl+C**. Repeat these steps to open it again later.
+
+If PowerShell reports that `.\.venv\Scripts\python.exe` is not recognized,
+check the terminal's current folder using the steps above. The `(.venv)`
+prefix in the prompt shows that an environment was activated; it does not mean
+the terminal is currently in the project folder. The startup command looks for
+`.venv` inside the terminal's current folder.
+
+If you have downloaded the project but have not installed its requirements,
+complete [Run in VS Code on Windows](#run-in-vs-code-on-windows) first.
+
 ## Use the application
 
 Scroll down from the landing page to **About** for an animated walkthrough.
@@ -75,8 +113,11 @@ Renaming a file does not change its hash. Signing identical bytes again returns
 the original record without overwriting its signature, filename, or timestamp.
 Different files can share a filename because records are identified by hash.
 
-The local registry displays the 50 most recent records. Timestamps are stored
-in UTC and shown in the browser's local timezone.
+Open **Database** to view all local registry records. Use **Refresh** to reload
+the list. To remove a record, select **Delete** and confirm. This removes the
+signature and fingerprint from the local registry, so the PDF will no longer
+verify here unless it is signed again. The original PDF is not deleted.
+Timestamps are stored in UTC and shown in the browser's local timezone.
 
 ## Convert PDF to Word
 
@@ -216,12 +257,13 @@ data/                         # Generated at runtime, never committed
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | / | Local frontend |
-| GET | /api/documents | Up to 50 recent records (no signatures or keys) |
+| GET | /api/documents | All records (no signatures or keys) |
+| DELETE | /api/documents/{sha256} | Remove a record by its SHA-256 fingerprint |
 | POST | /api/sign | Sign the multipart file field named `file` |
 | POST | /api/verify | Verify the multipart file field named `file` |
 | POST | /api/convert | Convert the multipart `file` PDF into a DOCX download |
 
-Upload requests require the header `X-DuxDocx-Request: 1`; the frontend adds
+Upload and delete requests require the header `X-DuxDocx-Request: 1`; the frontend adds
 it automatically. Browser uploads must originate from the same local origin.
 CORS is not enabled, and unrecognized Host headers are rejected.
 
