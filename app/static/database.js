@@ -4,6 +4,9 @@ const status = document.getElementById("registry-status");
 const table = document.getElementById("registry-table-wrap");
 const body = document.getElementById("registry-body");
 const refresh = document.getElementById("refresh-registry");
+const empty = document.getElementById("registry-empty");
+const count = document.getElementById("registry-count");
+const headings = table.querySelectorAll("th");
 
 function cell(text, className) {
   const td = document.createElement("td");
@@ -37,7 +40,7 @@ async function loadRegistry(message = "") {
       const action = document.createElement("td");
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "pill-button delete-record";
+      button.className = "delete-record";
       button.textContent = "Delete";
       button.setAttribute("aria-label", "Delete registry record for " + record.filename);
       button.addEventListener("click", async () => {
@@ -57,13 +60,21 @@ async function loadRegistry(message = "") {
       action.append(button);
       row.append(cell(record.filename), cell(record.sha256, "hash"),
         cell(new Date(record.created_at).toLocaleString()), cell(formatSize(record.size_bytes)), action);
+      // Compact rows use the same field labels as the table header.
+      for (let column = 1; column < row.cells.length - 1; column++) {
+        row.cells[column].dataset.label = headings[column].textContent;
+      }
       body.append(row);
     }
     table.hidden = documents.length === 0;
-    status.hidden = documents.length !== 0 && !message;
-    status.textContent = message || (documents.length ? "" : "No documents registered yet. Sign a PDF to create a local record.");
+    empty.hidden = documents.length !== 0;
+    count.textContent = "(" + documents.length + ")";
+    status.hidden = !message;
+    status.textContent = message;
   } catch (error) {
     table.hidden = true;
+    empty.hidden = true;
+    count.textContent = "";
     status.hidden = false;
     status.textContent = error.message;
   } finally {

@@ -1,31 +1,60 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Manage documents in your local DuxDocx registry.">
-  <title>Local Registry ? DuxDocx</title>
+  <title>Local Registry — DuxDocx</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/database.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#registry">Skip to local registry</a>
-  <header class="site-header"><div class="header-inner">
-    <a class="brand header-brand" href="/" aria-label="DuxDocx home"><img src="/static/favicon.svg" alt="" width="36" height="36"><span>DuxDocx</span></a>
-    <nav aria-label="Main navigation"><a href="/#about">About</a><a href="/database" aria-current="page">Database</a><a href="/#docx">Docx</a><a href="/#sign">Sign</a></nav>
-  </div></header>
-  <main class="database-main">
-    <section id="registry" class="registry" aria-labelledby="registry-title">
-      <p class="eyebrow">YOUR LOCAL DATABASE</p>
-      <div class="registry-heading"><div><h1 id="registry-title">Local Registry</h1><p>Documents signed on this computer, newest first.</p></div><button type="button" id="refresh-registry" class="pill-button">Refresh ?</button></div>
-      <p class="database-note">Removing a record means the document will no longer verify here until it is signed again. Your original PDF stays on your computer.</p>
-      <p id="registry-status" class="empty-state" role="status" aria-live="polite">Loading your local records?</p>
-      <div id="registry-table-wrap" class="table-wrap" tabindex="0" role="region" aria-label="Local registry records" hidden>
-        <table><caption class="visually-hidden">Signed PDFs in the local registry</caption><thead><tr><th scope="col">Document</th><th scope="col">SHA-256 fingerprint</th><th scope="col">Registered</th><th scope="col">Size</th><th scope="col">Actions</th></tr></thead><tbody id="registry-body"></tbody></table>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand header-brand" href="/" aria-label="DuxDocx home">
+        <img src="/static/favicon.svg" alt="" width="32" height="32">
+        <span class="wordmark">Dux<em>Docx</em></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/#about">About</a>
+        <a href="/database" aria-current="page">Database</a>
+        <a href="/#docx">PDF to Word</a>
+        <a href="/#sign" class="nav-sign">Sign <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="database-main" id="registry">
+    <section aria-labelledby="registry-title">
+      <div class="registry-heading">
+        <h1 id="registry-title">Local Registry</h1>
+        <p class="section-intro">PDFs signed on this computer, newest first.</p>
+      </div>
+      <div class="registry-toolbar">
+        <h2>Signed documents <span id="registry-count"></span></h2>
+        <button type="button" id="refresh-registry" class="button">Refresh <span aria-hidden="true">↻</span></button>
+      </div>
+      <p id="registry-status" class="registry-status" role="status" aria-live="polite">Loading records…</p>
+      <div id="registry-empty" class="registry-empty" hidden>
+        <h3>No signed documents yet</h3>
+        <p>Sign your first PDF to add its fingerprint and signature to this registry.</p>
+        <a class="button button-primary" href="/#sign">Sign a PDF <span aria-hidden="true">→</span></a>
+      </div>
+      <div id="registry-table-wrap" class="table-wrap" hidden>
+        <table role="table">
+          <caption class="visually-hidden">Signed PDFs in the local registry</caption>
+          <thead><tr><th scope="col">Document</th><th scope="col">SHA-256 fingerprint</th><th scope="col">Registered</th><th scope="col">Size</th><th scope="col">Actions</th></tr></thead>
+          <tbody id="registry-body"></tbody>
+        </table>
+        <p class="database-note">Deleting a record removes its signature. Sign the PDF again if you need to verify it here.</p>
       </div>
       <noscript><p>Enable JavaScript to view and manage the local registry.</p></noscript>
     </section>
   </main>
-  <footer><a href="/">DuxDocx</a><span>Verification proves a match to this registry, not the author?s identity.</span><span>LOCAL BY DESIGN.</span></footer>
+  <footer class="site-footer">
+    <a class="brand" href="/" aria-label="DuxDocx home"><span class="wordmark">Dux<em>Docx</em></span></a>
+    <p>Verification checks file integrity. Authorship requires a separate check.</p>
+  </footer>
 </body>
 </html>

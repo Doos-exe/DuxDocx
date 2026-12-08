@@ -57,11 +57,14 @@ async function evaluate(expression) {
   if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
   return result.result.value;
 }
-async function upload(name) {
+async function selectPdf(action, name) {
   const { root: document } = await cdp("DOM.getDocument");
-  const { nodeId } = await cdp("DOM.querySelector", { nodeId: document.nodeId, selector: "#convert-file" });
+  const { nodeId } = await cdp("DOM.querySelector", { nodeId: document.nodeId, selector: `#${action}-file` });
   await cdp("DOM.setFileInputFiles", { nodeId, files: [path.join(scratch, name)] });
-  await until(() => evaluate("!document.getElementById('convert-submit').hidden"), "Upload preview did not appear.");
+  await until(() => evaluate(`!document.getElementById('${action}-submit').hidden`), "Upload preview did not appear.");
+}
+async function upload(name) {
+  await selectPdf("convert", name);
   await evaluate("document.getElementById('convert-submit').click()");
   await until(() => evaluate("!document.getElementById('convert-form').hasAttribute('aria-busy')"), "Conversion did not complete.");
 }
@@ -96,6 +99,23 @@ try {
   await until(() => fs.existsSync(path.join(scratch, "sample.docx")), "DOCX download failed.");
   assert.equal(fs.readFileSync(path.join(scratch, "sample.docx")).subarray(0, 2).toString(), "PK");
   console.log("PASS: select PDF, convert two pages, download DOCX.");
+  await selectPdf("sign", "sample.pdf");
+  await selectPdf("verify", "sample.pdf");
+  for (const action of ["sign", "verify", "convert"]) {
+    const cleared = await evaluate(`(() => {
+      const field = (suffix) => document.getElementById('${action}-' + suffix);
+      field("refresh").click();
+      return field("file").files.length === 0 && !field("prompt").hidden &&
+        field("preview").hidden && !field("pdf").hasAttribute("src") &&
+        field("submit").hidden && field("result").hidden && !field("selection").textContent &&
+        field("refresh").disabled && document.activeElement === field("choose");
+    })()`);
+    assert.ok(cleared, "Refresh failed for " + action);
+    if (action === "sign") assert.equal(await evaluate("document.getElementById('verify-preview').hidden"), false);
+    if (action !== "convert") assert.equal(await evaluate("document.getElementById('convert-download').hidden"), false);
+  }
+  assert.equal(await evaluate("document.getElementById('convert-download').hasAttribute('href')"), false);
+  console.log("PASS: each refresh clears its own file, preview, and result.");
   await upload("scanned.pdf");
   assert.match(await evaluate("document.getElementById('convert-result').textContent"), /OCR/);
   assert.equal(await evaluate("document.getElementById('convert-download').hidden"), true);
@@ -108,8 +128,20 @@ try {
   await delay(500);
   const screenshot = await cdp("Page.captureScreenshot", { format: "png" });
   fs.writeFileSync(path.join(scratch, "mobile.png"), Buffer.from(screenshot.data, "base64"));
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 320, height: 740, deviceScaleFactor: 1, mobile: true });
+  assert.ok(await evaluate("document.querySelector('nav').getBoundingClientRect().right <= innerWidth"), "Phone navigation is clipped.");
+
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1600, height: 1400, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/` });
+  await until(() => evaluate("!location.hash && !!document.querySelector('.flying-brand')"), "Landing page did not load.");
+  for (const section of ["sign", "docx"]) {
+    const selector = `nav [data-nav="${section}"]`;
+    await evaluate(`document.querySelector('${selector}').click()`);
+    await until(() => evaluate(`location.hash === '#${section}' && document.querySelector('${selector}').getAttribute('aria-current') === 'location'`), "Wrong active link for " + section);
+  }
   assert.equal(browserErrors.length, 0, JSON.stringify(browserErrors));
-  console.log("PASS: mobile layout, retry after an error, no browser exceptions.");
+  console.log("PASS: phone header, tall-screen section navigation, retry after an error, no browser exceptions.");
   console.log("Generated test artifacts: " + scratch);
 } finally {
   if (socket?.readyState === WebSocket.OPEN) {

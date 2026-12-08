@@ -89,14 +89,14 @@ complete [Run in VS Code on Windows](#run-in-vs-code-on-windows) first.
 
 ## Use the application
 
-Scroll down from the landing page to **About** for an animated walkthrough.
-The logo moves into the fixed header as you scroll; reduced-motion preferences
-are respected. Use **Sign** to jump to the document tools, **Database** for the
-local registry, or **Docx** to convert PDF text into an editable Word document.
+Open **About** for the verification walkthrough. On wider screens the wordmark
+moves into the fixed header as you scroll. The interface respects reduced-motion
+preferences. Use **Sign** for the document tools, **Database** for the local
+registry, or **PDF to Word** to convert PDF text into an editable Word document.
 
-1. In **Sign a Document**, choose or drop a trusted original PDF, review its
+1. In **Sign a document**, choose or drop a trusted original PDF, review its
    preview, and click **Sign**. The original file is not modified.
-2. In **Verify a Document**, choose or drop a PDF, then click **Verify**.
+2. In **Verify a document**, choose or drop a PDF, then click **Verify**.
 3. **Verified** means its exact bytes match a hash in the local registry and
    the associated signature validates against the local public key.
 4. **Verification Failed** means no hash matches, or the stored signature is
@@ -104,7 +104,7 @@ local registry, or **Docx** to convert PDF text into an editable Word document.
    the app cannot distinguish those cases from the uploaded file alone.
 
 Results appear in the upload panel: green for a successful match, red for a
-failed match or an upload error. Use **Choose another File** to start again.
+failed match or an upload error. Use **Choose another PDF** to start again.
 PDF previews use your browser's local PDF viewer; an **Open PDF in a new tab**
 link is available if embedded previews are unsupported. No document is sent to
 the local server until you click **Sign**, **Verify**, or **Convert to Word**.
@@ -121,7 +121,7 @@ Timestamps are stored in UTC and shown in the browser's local timezone.
 
 ## Convert PDF to Word
 
-1. Open **Docx**, choose or drop a PDF, and click **Convert to Word**.
+1. Open **PDF to Word**, choose or drop a PDF, and click **Convert to Word**.
 2. When **Word file ready** appears, click **Download DOCX**.
 3. Open the downloaded file in Word or another DOCX editor and review the result.
 

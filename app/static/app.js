@@ -78,6 +78,7 @@ for (const action of ["sign", "verify", "convert"]) {
   const frame = byId("pdf");
   const previewLink = byId("preview-link");
   const choose = byId("choose");
+  const refresh = byId("refresh");
   const submit = byId("submit");
   const download = byId("download");
   const buttonLabel = { sign: "Sign", verify: "Verify", convert: "Convert to Word" }[action];
@@ -112,7 +113,7 @@ for (const action of ["sign", "verify", "convert"]) {
     releasePreview();
     form.classList.toggle("is-success", success);
     form.classList.toggle("is-error", !success);
-    choose.textContent = "Choose another File";
+    choose.textContent = "Choose another PDF";
     showResult(result, title, message, success, details);
   }
 
@@ -120,15 +121,18 @@ for (const action of ["sign", "verify", "convert"]) {
     if (busy) return;
     const version = ++selectionVersion;
     selectedFile = null;
+    dragDepth = 0;
+    refresh.disabled = !file && !selectionError;
     releasePreview();
     releaseDownload();
     form.classList.remove("is-success", "is-error", "drag-over");
     result.hidden = true;
+    result.replaceChildren();
     preview.hidden = true;
     submit.hidden = true;
     prompt.hidden = false;
     selection.textContent = "";
-    choose.textContent = "Choose a File";
+    choose.textContent = "Choose a PDF";
     if (!file && !selectionError) return;
     let validationError = selectionError || validateFile(file);
     if (!validationError) {
@@ -153,9 +157,14 @@ for (const action of ["sign", "verify", "convert"]) {
     prompt.hidden = true;
     preview.hidden = false;
     submit.hidden = false;
-    choose.textContent = "Change File";
+    choose.textContent = "Change file";
   }
 
+  refresh.addEventListener("click", () => {
+    input.value = "";
+    selectFile(null);
+    choose.focus({ preventScroll: true });
+  });
   choose.addEventListener("click", () => {
     input.value = "";
     input.click();
@@ -191,7 +200,7 @@ for (const action of ["sign", "verify", "convert"]) {
     event.preventDefault();
     if (busy || !selectedFile) return;
     busy = true;
-    choose.disabled = submit.disabled = input.disabled = true;
+    choose.disabled = refresh.disabled = submit.disabled = input.disabled = true;
     form.setAttribute("aria-busy", "true");
     submit.textContent = { sign: "Signing…", verify: "Verifying…", convert: "Converting…" }[action];
     const body = new FormData();
@@ -264,7 +273,7 @@ for (const action of ["sign", "verify", "convert"]) {
       renderResult("Unable to " + action, error.message, false);
     } finally {
       busy = false;
-      choose.disabled = submit.disabled = input.disabled = false;
+      choose.disabled = refresh.disabled = submit.disabled = input.disabled = false;
       submit.textContent = buttonLabel;
       form.removeAttribute("aria-busy");
       // The submit control is replaced by the result; keep keyboard focus in the tool.
@@ -291,7 +300,7 @@ for (const eventName of ["dragover", "drop"]) {
 
 function setupNavigation() {
   const hero = document.querySelector(".hero-brand");
-  const header = document.querySelector(".header-brand");
+  const header = document.querySelector(".header-brand .wordmark");
   const about = document.getElementById("about");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const floating = element("div", undefined, "brand flying-brand");
@@ -300,7 +309,8 @@ function setupNavigation() {
   floating.hidden = true;
   document.body.append(floating);
   const links = [...document.querySelectorAll("[data-nav]")];
-  const sections = links.map((link) => document.getElementById(link.dataset.nav));
+  const sections = links.map((link) => document.getElementById(link.dataset.nav))
+    .sort((a, b) => a.offsetTop - b.offsetTop);
   let geometry;
   let scheduled = false;
 
@@ -311,6 +321,7 @@ function setupNavigation() {
     geometry = {
       startX: start.left, startY: start.top + window.scrollY,
       endX: end.left, endY: end.top,
+      hasHeaderWordmark: end.width > 0,
       startSize: parseFloat(getComputedStyle(hero).fontSize),
       endSize: parseFloat(getComputedStyle(header).fontSize),
       // Finish the handoff early so the header is settled as About arrives.
@@ -324,7 +335,7 @@ function setupNavigation() {
     if (!geometry) return;
     const scrollY = Math.max(0, window.scrollY);
     const progress = Math.min(1, scrollY / geometry.distance);
-    const animate = !motion.matches;
+    const animate = !motion.matches && geometry.hasHeaderWordmark;
     const inFlight = animate && progress > 0 && progress < 1;
     document.body.classList.toggle("logo-at-home", animate && progress === 0);
     document.body.classList.toggle("logo-in-flight", inFlight);
@@ -342,8 +353,15 @@ function setupNavigation() {
       floating.style.transform = "translate(" + x + "px," + y + "px)";
     }
     let active = null;
-    for (const section of [...sections].sort((a, b) => a.offsetTop - b.offsetTop)) {
+    for (const section of sections) {
       if (section.getBoundingClientRect().top <= geometry.headerHeight + 80) active = section.id;
+    }
+    // Several anchors can share the final scroll position on a tall screen.
+    if (scrollY > 0 && Math.ceil(scrollY + window.innerHeight) >= document.documentElement.scrollHeight) {
+      const requested = sections.find((section) =>
+        window.location.hash === "#" + section.id && section.getBoundingClientRect().top >= geometry.headerHeight - 1
+      );
+      active = (requested || sections[sections.length - 1]).id;
     }
     for (const link of links) {
       if (link.dataset.nav === active) link.setAttribute("aria-current", "location");
@@ -356,6 +374,7 @@ function setupNavigation() {
       requestAnimationFrame(update);
     }
   }, { passive: true });
+  window.addEventListener("hashchange", update);
   window.addEventListener("resize", measure);
   window.addEventListener("pageshow", measure);
   motion.addEventListener("change", measure);
@@ -363,7 +382,7 @@ function setupNavigation() {
   document.fonts.ready.then(measure);
   measure();
 
-  const revealTargets = [...about.querySelectorAll(".section-kicker, .about-copy, .how-card")];
+  const revealTargets = [...about.querySelectorAll(".about-copy, .how-card")];
   let revealObserver;
   function revealAbout() {
     revealObserver?.disconnect();
