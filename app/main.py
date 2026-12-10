@@ -180,8 +180,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @application.post("/api/convert")
     async def convert(request: Request):
-        upload = await read_pdf(request, retain_content=True)
-        return await run_in_threadpool(convert_upload, upload)
+        return await convert_upload(request)
 
     application.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return application

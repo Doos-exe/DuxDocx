@@ -90,7 +90,7 @@ for (const action of ["sign", "verify", "convert"]) {
   let dragDepth = 0;
 
   function releasePreview() {
-    frame.removeAttribute("src");
+    frame?.removeAttribute("src");
     previewLink.removeAttribute("href");
     if (previewURL) URL.revokeObjectURL(previewURL);
     previewURL = null;
@@ -151,7 +151,7 @@ for (const action of ["sign", "verify", "convert"]) {
     selectedFile = file;
     // Normalize the MIME type for files dropped from applications that omit it.
     previewURL = URL.createObjectURL(new Blob([file], { type: "application/pdf" }));
-    frame.src = previewURL + "#toolbar=0&navpanes=0&view=FitH";
+    if (frame) frame.src = previewURL + "#toolbar=0&navpanes=0&view=FitH";
     previewLink.href = previewURL;
     selection.textContent = file.name + " · " + formatSize(file.size);
     prompt.hidden = true;

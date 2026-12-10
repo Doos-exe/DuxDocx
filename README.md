@@ -105,9 +105,10 @@ registry, or **PDF to Word** to convert PDF text into an editable Word document.
 
 Results appear in the upload panel: green for a successful match, red for a
 failed match or an upload error. Use **Choose another PDF** to start again.
-PDF previews use your browser's local PDF viewer; an **Open PDF in a new tab**
-link is available if embedded previews are unsupported. No document is sent to
-the local server until you click **Sign**, **Verify**, or **Convert to Word**.
+Signing and verification show a preview in the browser's local PDF viewer.
+In **PDF to Word**, the filename and size appear first. Use **Preview PDF in
+a new tab** if you want to open it. Choosing a file sends no document bytes
+to the local server until you click **Sign**, **Verify**, or **Convert to Word**.
 
 Renaming a file does not change its hash. Signing identical bytes again returns
 the original record without overwriting its signature, filename, or timestamp.
@@ -121,37 +122,46 @@ Timestamps are stored in UTC and shown in the browser's local timezone.
 
 ## Convert PDF to Word
 
+Install the updated requirements in the project environment and restart DuxDocx after upgrading.
+One conversion combines editable text and simple tables with the original page artwork.
+Body text flows in Word paragraphs and tables sit inline with the text. PDF coordinates guide
+indentation, spacing, and column widths. Visible artwork is cropped to its content
+and inserted inline. Blank artwork is discarded. Images render locally at up to
+180 dpi, with an 8-megapixel limit per page and a 24 MiB total limit for pictures.
+
 1. Open **PDF to Word**, choose or drop a PDF, and click **Convert to Word**.
 2. When **Word file ready** appears, click **Download DOCX**.
 3. Open the downloaded file in Word or another DOCX editor and review the result.
 
-After updating an existing installation, install the new dependency with
-`.\.venv\Scripts\python.exe -m pip install -r requirements.txt`, then restart
-the server.
+Conversion is free and runs offline after the initial setup. **pdfminer.six**
+reads selectable text, font properties, and drawing coordinates. DuxDocx joins
+wrapped lines, detects larger headings, and writes editable Word paragraphs
+and tables with Python's standard library. No account, API key, subscription,
+or installation of Microsoft Word is required.
 
-This is DuxDocx's own conversion pipeline: **pdfminer.six** (MIT licensed) reads
-the PDF's text, font properties, and positions. `app/converter.py` joins wrapped
-lines, separates paragraphs using indentation/spacing/font changes, detects
-larger headings, and writes a DOCX ZIP package containing WordprocessingML using
-Python's standard library. It does not use pdf2docx, Microsoft Word automation,
-an API key, a subscription, or an external conversion service.
+Simple tables with continuous horizontal and vertical borders become Word
+tables. They keep their row and column order, blank cells, relative column
+widths, and basic text styling. Repeated aligned rows of short entries can also
+form a borderless Word table. Rectangular merged headers and row labels become native
+Word cell merges. Unusually dense or irregular grids may need editing.
 
-The first version supports selectable text, basic font sizes, bold/italics,
-paragraphs, and source page boundaries/sizes. Fonts are normalized to Calibri.
-Text reflows when edited, so the resulting pagination may differ from the PDF.
-Lists remain plain text. Images, drawings, columns, and table layouts are not
-recreated. Some fonts may not decode correctly; check any reported warnings.
-
-Scanned/blank PDFs with no readable text are rejected with an OCR explanation.
-For mixed documents, pages without selectable text get visible placeholders
-and a warning identifying the pages. OCR and password-protected/encrypted PDFs
-are not supported in this version.
+The converter preserves basic font sizes, bold, italics, and source page
+boundaries and sizes. Word uses the extracted font family when available on the viewing computer. Lists remain plain
+text. Text may reflow after editing, especially when a font is unavailable.
+For clearly ruled tables embedded in pictures, DuxDocx reads the cells locally
+with Tesseract and its bundled English model. It replaces the pictured grid when
+the cell text can be recovered and keeps the surrounding artwork. Review the OCR
+results, especially numbers. An uncertain value can remain as a small picture inside
+its cell. If the overall grid cannot be recovered, the region remains an inline picture.
+Password-protected and encrypted PDFs are unsupported.
 
 Conversion accepts up to **10 MB**, **50 pages**, and **500,000 extracted
-characters**. One conversion runs at a time, in a separate process with a
-**45-second timeout**. Over-limit files are rejected rather than silently
-truncated. These are practical limits for this local MVP, not a hardened PDF
-sandbox. A timed-out conversion process is terminated.
+characters**. One upload occupies the converter at a time. The upload has a
+**30-second deadline** and the separate conversion worker has a **45-second
+timeout**. On Windows and Linux the operating system also limits the worker to
+**512 MiB**. Files that exceed the conversion limits receive an error.
+The exported DOCX contains generated text, styling, and table structure.
+PDF scripts, attachments, and external relationships are excluded.
 
 No conversion record is added to the signing registry. Uploads and generated
 DOCX files are not permanently saved by the server; only your browser's
@@ -170,9 +180,9 @@ original PDF's registered signature.
 - Request bytes are counted before multipart parsing, including uploads without
   a Content-Length header. A separate file-size check enforces the exact limit.
 - Uploaded filenames are metadata only and are never used as storage paths.
-- PDFs are read in chunks. The multipart parser may temporarily spool a file
-  to the operating system's local temporary folder; these handles are closed
-  after processing. No permanent uploaded PDF is retained by DuxDocx.
+- The converter reads its bounded upload in memory, including files above the
+  multipart parser's usual spooling threshold. Signing and verification may use
+  a local temporary file, which the parser closes after processing.
 - No cloud, telemetry, external fonts, or CDN assets are used at runtime.
   The standard FastAPI documentation pages are disabled to avoid CDN requests.
 
@@ -233,9 +243,11 @@ app/
   crypto.py                   # RSA key lifecycle and signing/verification
   registry.py                 # SQLite metadata registry
   uploads.py                  # Bounded upload parsing, PDF screening, SHA-256
-  converter.py                # Custom paragraph reconstruction and DOCX writer
+  converter.py                # Paragraph reconstruction, cell contents, DOCX writer
+  table_layout.py             # Bordered grid and cell recognition
   conversion.py               # Conversion process, timeout, download response
   conversion_worker.py        # Disposable local converter process
+  worker_limits.py            # OS-enforced memory limit for the converter
   static/
     index.html
     styles.css
@@ -283,8 +295,10 @@ uses 409, and local storage errors use 503.
 Conversion returns HTTP 200 with the DOCX MIME type and an attachment filename.
 `X-DuxDocx-Pages` contains the source page count; `X-DuxDocx-Warnings` is a JSON
 array of review notes. Unsupported/unreadable PDFs and conversion timeouts use
-422; an already-busy converter uses 429. Upload validation uses the same
-400/403/413/415 responses as the signing tools.
+422. An already-busy converter returns 429 before reading the upload. An upload
+timeout returns 408. If the worker cannot apply its configured OS memory limit,
+the local service returns 503. Upload validation uses the same 400/403/413/415
+responses as the signing tools.
 
 ## Checks
 
@@ -303,8 +317,9 @@ files, duplicate handling, invalid signatures, restart persistence, missing or
 corrupted keys, non-PDF files, exact size boundaries, streamed size limits,
 local browser protections, and storage errors.
 Conversion checks cover extracted text/styles, paragraph joining, DOCX package
-structure, page boundaries, mixed/scanned documents, size/page/text limits,
-download headers, malformed PDFs, timeout recovery, and registry isolation.
+structure, editable tables and text fallback, page boundaries, mixed/scanned
+documents, size/page/text limits, in-memory upload handling, worker memory
+limits, download headers, malformed PDFs, timeout recovery, and registry isolation.
 
 If Node.js is available, JavaScript syntax can also be checked without installing
 any frontend dependencies:
@@ -320,7 +335,7 @@ node tests/browser_converter.mjs
 ```
 
 It starts a temporary local server and headless Chrome, tests conversion,
-download, scanned-file errors, retry, and mobile layout, then stops both.
+download, scanned pages, editable tables, and mobile layout, then stops both.
 The printed temporary folder contains synthetic test PDFs, the downloaded DOCX,
 and a mobile screenshot for inspection. It never uses the real `data/` folder.
 

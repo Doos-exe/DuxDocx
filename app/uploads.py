@@ -69,6 +69,9 @@ async def read_pdf(request: Request, *, retain_content: bool = False) -> PDFUplo
         request.headers, limited_stream(), max_files=1, max_fields=0,
         max_part_size=1024,
     )
+    if retain_content:
+        # limited_stream enforces this cap before each chunk reaches the spool.
+        parser.spool_max_size = MAX_REQUEST_SIZE
     try:
         form = await parser.parse()
     except _BodyTooLarge as exc:

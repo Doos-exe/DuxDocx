@@ -1,7 +1,7 @@
 // Optional Windows browser smoke test: node tests/browser_converter.mjs
 // Uses installed Chrome and Node 22+, with disposable server data and files.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -21,10 +21,12 @@ from pathlib import Path
 import sys
 import uvicorn
 sys.path.insert(0, 'tests')
-from test_converter import make_document, FORMATTED_PAGE
+from test_converter import make_document, FORMATTED_PAGE, pictured_table_pdf, merged_schedule_pdf
 from app.main import create_app
 scratch = Path(sys.argv[1])
 (scratch / 'sample.pdf').write_bytes(make_document([FORMATTED_PAGE, FORMATTED_PAGE]))
+(scratch / 'table-scan.pdf').write_bytes(pictured_table_pdf())
+(scratch / 'merged-schedule.pdf').write_bytes(merged_schedule_pdf())
 (scratch / 'scanned.pdf').write_bytes(make_document([''], image=True))
 uvicorn.run(create_app(scratch / 'data'), host='127.0.0.1', port=int(sys.argv[2]), log_level='error')
 `;
@@ -65,6 +67,8 @@ async function selectPdf(action, name) {
 }
 async function upload(name) {
   await selectPdf("convert", name);
+  assert.equal(await evaluate("document.querySelector('#convert-form iframe')"), null);
+  assert.ok(await evaluate("document.getElementById('convert-preview-link').hasAttribute('href')"));
   await evaluate("document.getElementById('convert-submit').click()");
   await until(() => evaluate("!document.getElementById('convert-form').hasAttribute('aria-busy')"), "Conversion did not complete.");
 }
@@ -89,6 +93,16 @@ try {
   });
   await cdp("Runtime.enable");
   await cdp("Page.enable");
+  // Exercise geometry from an independent PDF exporter as well as our fixtures.
+  const { frameTree } = await cdp("Page.getFrameTree");
+  await cdp("Page.setDocumentContent", {
+    frameId: frameTree.frame.id,
+    html: `<!doctype html><style>table { border-collapse: collapse } td, th { border: 1px solid; padding: 6px 16px }</style>
+      <table><tr><th>Course</th><th>Room</th></tr><tr><td>History</td><td>204</td></tr>
+      <tr><td>Biology</td><td></td></tr></table>`,
+  });
+  const printed = await cdp("Page.printToPDF", { printBackground: true });
+  fs.writeFileSync(path.join(scratch, "schedule.pdf"), Buffer.from(printed.data, "base64"));
   await cdp("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: scratch });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/#docx` });
@@ -106,7 +120,7 @@ try {
       const field = (suffix) => document.getElementById('${action}-' + suffix);
       field("refresh").click();
       return field("file").files.length === 0 && !field("prompt").hidden &&
-        field("preview").hidden && !field("pdf").hasAttribute("src") &&
+        field("preview").hidden && !field("pdf")?.hasAttribute("src") && !field("preview-link").hasAttribute("href") &&
         field("submit").hidden && field("result").hidden && !field("selection").textContent &&
         field("refresh").disabled && document.activeElement === field("choose");
     })()`);
@@ -118,8 +132,8 @@ try {
   console.log("PASS: each refresh clears its own file, preview, and result.");
   await upload("scanned.pdf");
   assert.match(await evaluate("document.getElementById('convert-result').textContent"), /OCR/);
-  assert.equal(await evaluate("document.getElementById('convert-download').hidden"), true);
-  console.log("PASS: scanned PDF explains OCR and clears the previous download.");
+  assert.equal(await evaluate("document.getElementById('convert-download').hidden"), false);
+  console.log("PASS: scanned PDF is downloadable with an OCR note.");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await upload("sample.pdf");
   assert.equal(await evaluate("document.querySelector('#convert-result h3').textContent"), "Word file ready");
@@ -140,6 +154,32 @@ try {
     await evaluate(`document.querySelector('${selector}').click()`);
     await until(() => evaluate(`location.hash === '#${section}' && document.querySelector('${selector}').getAttribute('aria-current') === 'location'`), "Wrong active link for " + section);
   }
+  const inspectCells = `
+import json, sys, zipfile
+from xml.etree import ElementTree as ET
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    document = ET.fromstring(archive.read("word/document.xml"))
+ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+assert document.find(".//w:framePr", ns) is None
+assert document.find(".//w:txbxContent", ns) is None
+assert document.find(".//w:tblpPr", ns) is None
+assert document.find(".//{*}anchor") is None
+rows = [["".join(cell.itertext()) for cell in row.findall("w:tc", ns)] for row in document.findall(".//w:tbl/w:tr", ns)]
+print(json.dumps(rows))
+`;
+  const simpleRows = [["Course", "Room"], ["History", "204"], ["Biology", ""]];
+  const mergedRows = [["Group", "Week one"], ["Sciences", "Biology", "214"],
+    ["", "Physics", "312"], ["Arts", "History", "204"]];
+  for (const [name, expected] of [["schedule", simpleRows], ["table-scan", simpleRows], ["merged-schedule", mergedRows]]) {
+    await upload(name + ".pdf");
+    await evaluate("document.getElementById('convert-download').click()");
+    const downloaded = path.join(scratch, name + ".docx");
+    await until(() => fs.existsSync(downloaded), name + " did not download.");
+    const rows = execFileSync(path.join(root, ".venv/Scripts/python.exe"), ["-B", "-c", inspectCells, downloaded],
+      { encoding: "utf8", windowsHide: true });
+    assert.deepEqual(JSON.parse(rows), expected);
+  }
+  console.log("PASS: digital, scanned, and merged tables download with correct cells and no floating images.");
   assert.equal(browserErrors.length, 0, JSON.stringify(browserErrors));
   console.log("PASS: phone header, tall-screen section navigation, retry after an error, no browser exceptions.");
   console.log("Generated test artifacts: " + scratch);
