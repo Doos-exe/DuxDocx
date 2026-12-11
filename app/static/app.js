@@ -1,20 +1,6 @@
-"use strict";
+import { element, formatSize, requestJSON, requestResponse } from "./shared.js";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-
-function element(tag, text, className) {
-  const node = document.createElement(tag);
-  // Filenames and server messages are untrusted text, never HTML.
-  if (text !== undefined) node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-
-function formatSize(bytes) {
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-}
 
 function formatDate(value) {
   return new Date(value).toLocaleString(undefined, {
@@ -44,28 +30,6 @@ function validateFile(file) {
   return null;
 }
 
-async function requestResponse(url, options = {}) {
-  try {
-    return await fetch(url, { ...options, credentials: "same-origin", cache: "no-store" });
-  } catch {
-    throw new Error("Cannot reach DuxDocx. Check that the local server is running and try again.");
-  }
-}
-
-async function requestJSON(url, options = {}) {
-  const response = await requestResponse(url, options);
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("The server returned an unexpected response. Check the VS Code terminal.");
-  }
-  if (!response.ok) {
-    throw new Error(typeof data.detail === "string" ? data.detail : "The request could not be processed.");
-  }
-  return data;
-}
-
 // Keep each tool's file, preview URL and request state independent.
 for (const action of ["sign", "verify", "convert"]) {
   const byId = (suffix) => document.getElementById(action + "-" + suffix);
@@ -81,7 +45,7 @@ for (const action of ["sign", "verify", "convert"]) {
   const refresh = byId("refresh");
   const submit = byId("submit");
   const download = byId("download");
-  const buttonLabel = { sign: "Sign", verify: "Verify", convert: "Convert to Word" }[action];
+  const buttonLabel = submit.textContent;
   let selectedFile = null;
   let previewURL = null;
   let downloadURL = null;
@@ -205,11 +169,10 @@ for (const action of ["sign", "verify", "convert"]) {
     submit.textContent = { sign: "Signing…", verify: "Verifying…", convert: "Converting…" }[action];
     const body = new FormData();
     body.append("file", selectedFile);
+    const options = { method: "POST", body };
     try {
       if (action === "convert") {
-        const response = await requestResponse("/api/convert", {
-          method: "POST", headers: { "X-DuxDocx-Request": "1" }, body,
-        });
+        const response = await requestResponse("/api/convert", options);
         if (response.status === 404) {
           throw new Error("The running server has not loaded the converter. Restart DuxDocx, refresh this page, and choose your PDF again.");
         }
@@ -237,11 +200,7 @@ for (const action of ["sign", "verify", "convert"]) {
         download.hidden = false;
         return;
       }
-      const data = await requestJSON("/api/" + action, {
-        method: "POST",
-        headers: { "X-DuxDocx-Request": "1" },
-        body,
-      });
+      const data = await requestJSON("/api/" + action, options);
       if (action === "sign") {
         const record = data.document;
         renderResult(

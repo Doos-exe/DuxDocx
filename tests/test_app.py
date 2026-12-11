@@ -74,6 +74,8 @@ class DuxDocxTests(unittest.TestCase):
         response = self.upload("/api/sign")
         self.assertEqual(response.status_code, 201, response.text)
         record = response.json()["document"]
+        self.assertEqual(set(record), {"sha256", "filename", "created_at", "size_bytes"})
+        self.assertEqual(self.client.get("/api/documents").json()["documents"], [record])
         digest = hashlib.sha256(self.pdf).hexdigest()
         self.assertEqual(record["sha256"], digest)
         self.assertEqual(record["size_bytes"], len(self.pdf))
@@ -95,6 +97,7 @@ class DuxDocxTests(unittest.TestCase):
         )
         result = self.upload("/api/verify").json()
         self.assertTrue(result["verified"])
+        self.assertEqual(result["document"], record)
         self.assertEqual(result["message"], "Verified")
         self.assertTrue(result["hash_matches"])
         self.assertTrue(result["signature_valid"])

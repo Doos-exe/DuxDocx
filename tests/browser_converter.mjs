@@ -180,6 +180,22 @@ print(json.dumps(rows))
     assert.deepEqual(JSON.parse(rows), expected);
   }
   console.log("PASS: digital, scanned, and merged tables download with correct cells and no floating images.");
+  for (const [action, title] of [["sign", "Document signed"], ["verify", "Verified"]]) {
+    await selectPdf(action, "sample.pdf");
+    await evaluate(`document.getElementById('${action}-submit').click()`);
+    await until(() => evaluate(`document.querySelector('#${action}-result h3')?.textContent === '${title}'`),
+      "Missing result after " + action);
+  }
+  await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/database` });
+  await until(() => evaluate("document.querySelector('#registry-body td')?.textContent === 'sample.pdf'"),
+    "Signed PDF missing from the registry.");
+  await evaluate("window.confirm = () => false; document.querySelector('.delete-record').click()");
+  assert.equal(await evaluate("document.querySelector('.delete-record').disabled"), false);
+  await evaluate("window.confirm = () => true; document.querySelector('.delete-record').click()");
+  await until(() => evaluate("document.getElementById('registry-status').textContent === 'Registry record deleted.'"),
+    "Confirmed deletion did not update the registry.");
+  assert.equal(await evaluate("document.getElementById('registry-empty').hidden"), false);
+  console.log("PASS: sign, verify, list the signed PDF, cancel and confirm registry deletion.");
   assert.equal(browserErrors.length, 0, JSON.stringify(browserErrors));
   console.log("PASS: phone header, tall-screen section navigation, retry after an error, no browser exceptions.");
   console.log("Generated test artifacts: " + scratch);

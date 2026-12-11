@@ -145,32 +145,26 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     def verify_pdf(request: Request, upload: PDFUpload) -> dict:
         state = request.app.state
-        document = state.registry.find(upload.digest.hex())
+        sha256 = upload.digest.hex()
+        document = state.registry.find(sha256)
+        signature_valid = None
         if document is None:
-            return {
-                "verified": False,
-                "message": "Verification failed.",
-                "reason": "No matching hash is registered. This file was changed or has never been signed here.",
-                "hash_matches": False,
-                "signature_valid": None,
-                "sha256": upload.digest.hex(),
-                "document": None,
-            }
-        signature_valid = verify_digest(
-            state.public_key, upload.digest, document.signature
-        )
-        return {
-            "verified": signature_valid,
-            "message": "Verified" if signature_valid else "Verification failed.",
-            "reason": (
+            reason = "No matching hash is registered. This file was changed or has never been signed here."
+        else:
+            signature_valid = verify_digest(state.public_key, upload.digest, document.signature)
+            reason = (
                 "The file matches a registered SHA-256 hash and its RSA signature is valid."
                 if signature_valid else
                 "The file hash matches, but the stored signature is invalid for this local key."
-            ),
-            "hash_matches": True,
+            )
+        return {
+            "verified": signature_valid is True,
+            "message": "Verified" if signature_valid else "Verification failed.",
+            "reason": reason,
+            "hash_matches": document is not None,
             "signature_valid": signature_valid,
-            "sha256": upload.digest.hex(),
-            "document": document.metadata(),
+            "sha256": sha256,
+            "document": document.metadata() if document is not None else None,
         }
 
     @application.post("/api/verify")

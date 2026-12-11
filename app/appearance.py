@@ -4,7 +4,6 @@ from contextlib import closing
 from dataclasses import dataclass
 from ctypes import c_float, c_int
 from io import BytesIO
-from itertools import accumulate
 import math
 from xml.etree import ElementTree as ET
 
@@ -70,8 +69,7 @@ def _table_border(obj, grids, source):
 
 def render_artwork(page, width, height, unit, has_text, tables, source):
     raw = pdfium.raw
-    grids = [(list(accumulate(table.widths, initial=table.left)),
-              list(accumulate((-height for height in table.heights), initial=table.top))) for table in tables if table.ruled]
+    grids = [table.edges() for table in tables if table.ruled]
     has_graphics = raw.FPDFPage_GetAnnotCount(page) > 0
     for obj in page.get_objects(max_depth=64):
         replaced = obj.type == raw.FPDF_PAGEOBJ_TEXT and has_text
@@ -152,8 +150,7 @@ def inline_artwork(page, tables, source_boxes, fills, prose):
         return (x+bounds[0], y+bounds[1], x+bounds[2], y+bounds[3]) if bounds else None
 
     for table in tables:
-        xs = list(accumulate(table.widths, initial=table.left))
-        ys = list(accumulate((-h for h in table.heights), initial=table.top))
+        xs, ys = table.edges()
         for r, row in enumerate(table.rows):
             for c, cell in enumerate(row):
                 if table.owners.get((r,c), (r,c)) != (r,c):

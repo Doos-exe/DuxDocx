@@ -6,12 +6,12 @@ library. It does not use a ready-made PDF-to-Word converter or a remote service.
 """
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from contextlib import closing
 from dataclasses import dataclass, field
 from functools import lru_cache
 from io import BytesIO
-from itertools import groupby
+from itertools import accumulate, groupby, pairwise
 import math
 import re
 from xml.etree import ElementTree as ET
@@ -86,10 +86,11 @@ class Table:
     def bottom(self):
         return self.top - sum(self.heights)
 
-    def paragraphs(self):
-        for row in self.rows:
-            for cell in row:
-                yield from (item for item in cell if isinstance(item, Paragraph))
+    def edges(self):
+        """Return column edges left to right and row edges top to bottom."""
+        xs = list(accumulate(self.widths, initial=self.left))
+        ys = list(accumulate((-height for height in self.heights), initial=self.top))
+        return xs, ys
 
 
 @dataclass
@@ -105,6 +106,19 @@ class Page:
     @property
     def left_margin(self):
         return max(0, min(((block.left - self.left_edge) * self.unit for block in self.blocks), default=0))
+
+    def insert_block(self, block):
+        index = next((i for i, other in enumerate(self.blocks) if other.top < block.top), len(self.blocks))
+        self.blocks.insert(index, block)
+
+    def iter_content(self) -> Iterator[Paragraph | Picture]:
+        for block in self.blocks:
+            if isinstance(block, Table):
+                for row in block.rows:
+                    for cell in row:
+                        yield from cell
+            else:
+                yield block
 
     def contains_line(self, line):
         x = ((line.x0 + line.x1) / 2 - self.left_edge) * self.unit
@@ -240,7 +254,7 @@ def _page_content(elements, page, recovered=None):
             matched, cells = located
             if not by_line.keys().isdisjoint(matched):
                 continue
-            widths = [right - left for left, right in zip(grid.xs, grid.xs[1:])]
+            widths = [right - left for left, right in pairwise(grid.xs)]
             rows = []
             for row in range(len(grid.ys) - 1):
                 values = []
@@ -248,7 +262,7 @@ def _page_content(elements, page, recovered=None):
                     cell_lines = sorted(cells[row, col], key=lambda line: (-line.y1, line.x0))
                     values.append(_paragraphs(cell_lines))
                 rows.append(values)
-            heights = [top - bottom for bottom, top in zip(grid.ys, grid.ys[1:])]
+            heights = [top - bottom for bottom, top in pairwise(grid.ys)]
             table = Table(widths, rows, grid.xs[0], grid.ys[-1], heights[::-1], ruled, grid.spans, grid.owners)
             by_line.update(dict.fromkeys(matched, table))
 
@@ -306,7 +320,7 @@ def _read_picture_tables(page, elements):
             if not any(pic.x0 <= xs[0]+2 and pic.x1 >= xs[-1]-2 and
                        pic.y0 <= ys[-1]+2 and pic.y1 >= ys[0]-2 for pic in pictures):
                 continue
-            if any(t.left < xs[-1] and t.left + sum(t.widths) > xs[0]
+            if any(t.left < xs[-1] and t.right > xs[0]
                    and t.top > ys[-1] and t.bottom < ys[0] for t in existing):
                 continue
             inside = [line for line in lines if line.x1 > xs[0] and line.x0 < xs[-1]
@@ -341,15 +355,12 @@ def _read_picture_tables(page, elements):
                     if paragraphs:
                         occupied.add((r, c))
                     row.append(paragraphs)
-                if len(row) != len(xs)-1:
-                    break
                 rows.append(row)
-            if (len(rows) != len(ys)-1 or len({r for r,c in occupied}) < 2
-                    or len({c for r,c in occupied}) < 2):
+            if len({r for r, c in occupied}) < 2 or len({c for r, c in occupied}) < 2:
                 skipped = True
                 continue
-            table = Table([b-a for a,b in zip(xs, xs[1:])], rows, xs[0], ys[0],
-                          [a-b for a,b in zip(ys, ys[1:])], spans=pixel_grid.spans, owners=pixel_grid.owners)
+            table = Table([b-a for a,b in pairwise(xs)], rows, xs[0], ys[0],
+                          [a-b for a,b in pairwise(ys)], spans=pixel_grid.spans, owners=pixel_grid.owners)
             existing.append(table)
             if matched:
                 recognized.update(dict.fromkeys(matched, table))
@@ -362,8 +373,7 @@ def _read_picture_tables(page, elements):
             if recognized:
                 page.blocks = list(_page_content(elements, page, recognized))
             for table in sorted(inserted, key=lambda t: -t.top):
-                index = next((i for i,b in enumerate(page.blocks) if b.top < table.top), len(page.blocks))
-                page.blocks.insert(index, table)
+                page.insert_block(table)
     return bool(recognized or inserted), skipped
 
 
@@ -433,25 +443,20 @@ def convert_pdf(content: bytes) -> Conversion:
                         pictures = inline_artwork(page, tables, source_boxes, fills, prose)
                         page.artwork = None
                         for picture in sorted(pictures, key=lambda pic: (-pic.top, pic.left)):
-                            index = next((i for i,b in enumerate(page.blocks) if b.top < picture.top), len(page.blocks))
-                            page.blocks.insert(index, picture)
+                            page.insert_block(picture)
                     has_text = False
-                    for block in page.blocks:
-                        if isinstance(block, Picture):
-                            image_bytes += len(block.data)
+                    for item in page.iter_content():
+                        if isinstance(item, Picture):
+                            image_bytes += len(item.data)
                             continue
-                        if isinstance(block, Table):
-                            image_bytes += sum(len(item.data) for row in block.rows for cell in row
-                                               for item in cell if isinstance(item, Picture))
-                        for paragraph in block.paragraphs() if isinstance(block, Table) else (block,):
-                            has_text = True
-                            text = "".join(run.text for run in paragraph.runs)
-                            characters += len(text)
-                            if characters > MAX_CHARACTERS:
-                                raise ConversionError("This PDF contains too much text. Split it into smaller files.")
-                            unmapped = unmapped or bool(re.search(r"\(cid:\d+\)", text))
-                            for run in paragraph.runs:
-                                sizes[run.size] += len(run.text)
+                        has_text = True
+                        text = "".join(run.text for run in item.runs)
+                        characters += len(text)
+                        if characters > MAX_CHARACTERS:
+                            raise ConversionError("This PDF contains too much text. Split it into smaller files.")
+                        unmapped = unmapped or bool(re.search(r"\(cid:\d+\)", text))
+                        for run in item.runs:
+                            sizes[run.size] += len(run.text)
                     if image_bytes > MAX_IMAGE_BYTES:
                         raise ConversionError("The page images exceed 24 MiB. Split the PDF into smaller files.")
                     if not has_text:
@@ -465,7 +470,7 @@ def convert_pdf(content: bytes) -> Conversion:
                 "Scanned documents need OCR, which this converter does not yet include."
             )
         body_size = sizes.most_common(1)[0][0] if sizes else 11
-        for number, page in enumerate(pages, 1):
+        for page in pages:
             for block in page.blocks:
                 if isinstance(block, Paragraph):
                     block.heading = (
@@ -586,12 +591,7 @@ def _write_table(body, table: Table, page: Page, media):
     grid = _word(node, "tblGrid")
     for width in widths:
         _word(grid, "gridCol", w=width)
-    x_edges = [table.left]
-    y_edges = [table.top]
-    for col_width in table.widths:
-        x_edges.append(x_edges[-1] + col_width)
-    for row_height in table.heights:
-        y_edges.append(y_edges[-1] - row_height)
+    x_edges, y_edges = table.edges()
     for r, (height, row) in enumerate(zip(table.heights, table.rows)):
         tr = _word(node, "tr")
         props = _word(tr, "trPr")

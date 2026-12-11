@@ -1,4 +1,4 @@
-"use strict";
+import { element, formatSize, requestJSON } from "./shared.js";
 
 const status = document.getElementById("registry-status");
 const table = document.getElementById("registry-table-wrap");
@@ -8,58 +8,36 @@ const empty = document.getElementById("registry-empty");
 const count = document.getElementById("registry-count");
 const headings = table.querySelectorAll("th");
 
-function cell(text, className) {
-  const td = document.createElement("td");
-  td.textContent = text;
-  if (className) td.className = className;
-  return td;
-}
-function formatSize(bytes) {
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-}
-async function request(url, options = {}) {
-  let response;
+async function deleteRecord(record, button) {
+  if (!window.confirm("Delete the registry record for " + record.filename + "?\n\nThis document will no longer verify here until it is signed again. The original PDF will not be deleted.")) return;
+  button.disabled = true;
   try {
-    response = await fetch(url, { ...options, credentials: "same-origin", cache: "no-store" });
-  } catch {
-    throw new Error("Cannot reach DuxDocx. Check that the local server is running.");
+    await requestJSON("/api/documents/" + encodeURIComponent(record.sha256), { method: "DELETE" });
+    await loadRegistry("Registry record deleted.");
+  } catch (error) {
+    status.hidden = false;
+    status.textContent = error.message;
+    button.disabled = false;
   }
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || "The request could not be processed.");
-  return data;
 }
+
 async function loadRegistry(message = "") {
   refresh.disabled = true;
   try {
-    const { documents } = await request("/api/documents");
+    const { documents } = await requestJSON("/api/documents");
     body.replaceChildren();
     for (const record of documents) {
-      const row = document.createElement("tr");
-      const action = document.createElement("td");
-      const button = document.createElement("button");
+      const row = element("tr");
+      const action = element("td");
+      const button = element("button", "Delete", "delete-record");
       button.type = "button";
-      button.className = "delete-record";
-      button.textContent = "Delete";
       button.setAttribute("aria-label", "Delete registry record for " + record.filename);
-      button.addEventListener("click", async () => {
-        if (!window.confirm("Delete the registry record for " + record.filename + "?\n\nThis document will no longer verify here until it is signed again. The original PDF will not be deleted.")) return;
-        button.disabled = true;
-        try {
-          await request("/api/documents/" + encodeURIComponent(record.sha256), {
-            method: "DELETE", headers: { "X-DuxDocx-Request": "1" },
-          });
-          await loadRegistry("Registry record deleted.");
-        } catch (error) {
-          status.hidden = false;
-          status.textContent = error.message;
-          button.disabled = false;
-        }
-      });
+      button.addEventListener("click", () => deleteRecord(record, button));
       action.append(button);
-      row.append(cell(record.filename), cell(record.sha256, "hash"),
-        cell(new Date(record.created_at).toLocaleString()), cell(formatSize(record.size_bytes)), action);
+      row.append(
+        element("td", record.filename), element("td", record.sha256, "hash"),
+        element("td", new Date(record.created_at).toLocaleString()), element("td", formatSize(record.size_bytes)), action,
+      );
       // Compact rows use the same field labels as the table header.
       for (let column = 1; column < row.cells.length - 1; column++) {
         row.cells[column].dataset.label = headings[column].textContent;
