@@ -60,10 +60,21 @@ async function evaluate(expression) {
   return result.result.value;
 }
 async function selectPdf(action, name) {
-  const { root: document } = await cdp("DOM.getDocument");
-  const { nodeId } = await cdp("DOM.querySelector", { nodeId: document.nodeId, selector: `#${action}-file` });
-  await cdp("DOM.setFileInputFiles", { nodeId, files: [path.join(scratch, name)] });
+  const { result } = await cdp("Runtime.evaluate", { expression: `document.getElementById('${action}-file')` });
+  assert.ok(result.objectId, "Missing file input for " + action);
+  await cdp("DOM.setFileInputFiles", { objectId: result.objectId, files: [path.join(scratch, name)] });
   await until(() => evaluate(`!document.getElementById('${action}-submit').hidden`), "Upload preview did not appear.");
+}
+async function checkRefresh(action) {
+  const cleared = await evaluate(`(() => {
+    const field = (suffix) => document.getElementById('${action}-' + suffix);
+    field("refresh").click();
+    return field("file").files.length === 0 && !field("prompt").hidden &&
+      field("preview").hidden && !field("pdf")?.hasAttribute("src") && !field("preview-link").hasAttribute("href") &&
+      field("submit").hidden && field("result").hidden && !field("selection").textContent &&
+      field("refresh").disabled && document.activeElement === field("choose");
+  })()`);
+  assert.ok(cleared, "Refresh failed for " + action);
 }
 async function upload(name) {
   await selectPdf("convert", name);
@@ -106,30 +117,15 @@ try {
   await cdp("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: scratch });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
   await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/#docx` });
-  await until(() => evaluate("document.readyState === 'complete' && !!document.getElementById('convert-form')"), "Page failed to load.");
+  await until(() => evaluate("location.pathname === '/pdf-to-word' && document.readyState === 'complete' && !!document.getElementById('convert-form')"), "Page failed to load.");
   await upload("sample.pdf");
   assert.equal(await evaluate("document.querySelector('#convert-result h3').textContent"), "Word file ready");
   await evaluate("document.getElementById('convert-download').click()");
   await until(() => fs.existsSync(path.join(scratch, "sample.docx")), "DOCX download failed.");
   assert.equal(fs.readFileSync(path.join(scratch, "sample.docx")).subarray(0, 2).toString(), "PK");
   console.log("PASS: select PDF, convert two pages, download DOCX.");
-  await selectPdf("sign", "sample.pdf");
-  await selectPdf("verify", "sample.pdf");
-  for (const action of ["sign", "verify", "convert"]) {
-    const cleared = await evaluate(`(() => {
-      const field = (suffix) => document.getElementById('${action}-' + suffix);
-      field("refresh").click();
-      return field("file").files.length === 0 && !field("prompt").hidden &&
-        field("preview").hidden && !field("pdf")?.hasAttribute("src") && !field("preview-link").hasAttribute("href") &&
-        field("submit").hidden && field("result").hidden && !field("selection").textContent &&
-        field("refresh").disabled && document.activeElement === field("choose");
-    })()`);
-    assert.ok(cleared, "Refresh failed for " + action);
-    if (action === "sign") assert.equal(await evaluate("document.getElementById('verify-preview').hidden"), false);
-    if (action !== "convert") assert.equal(await evaluate("document.getElementById('convert-download').hidden"), false);
-  }
+  await checkRefresh("convert");
   assert.equal(await evaluate("document.getElementById('convert-download').hasAttribute('href')"), false);
-  console.log("PASS: each refresh clears its own file, preview, and result.");
   await upload("scanned.pdf");
   assert.match(await evaluate("document.getElementById('convert-result').textContent"), /OCR/);
   assert.equal(await evaluate("document.getElementById('convert-download').hidden"), false);
@@ -138,7 +134,6 @@ try {
   await upload("sample.pdf");
   assert.equal(await evaluate("document.querySelector('#convert-result h3').textContent"), "Word file ready");
   assert.ok(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Page overflows the mobile viewport.");
-  await evaluate("document.getElementById('docx').scrollIntoView(); document.querySelector('.how-card').classList.add('demo-paused')");
   await delay(500);
   const screenshot = await cdp("Page.captureScreenshot", { format: "png" });
   fs.writeFileSync(path.join(scratch, "mobile.png"), Buffer.from(screenshot.data, "base64"));
@@ -149,11 +144,15 @@ try {
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/` });
   await until(() => evaluate("!location.hash && !!document.querySelector('.flying-brand')"), "Landing page did not load.");
-  for (const section of ["sign", "docx"]) {
-    const selector = `nav [data-nav="${section}"]`;
-    await evaluate(`document.querySelector('${selector}').click()`);
-    await until(() => evaluate(`location.hash === '#${section}' && document.querySelector('${selector}').getAttribute('aria-current') === 'location'`), "Wrong active link for " + section);
-  }
+  await evaluate("document.querySelector('nav [data-nav=sign]').click()");
+  await until(() => evaluate("location.hash === '#sign' && document.querySelector('nav [data-nav=sign]').getAttribute('aria-current') === 'location'"), "Signing link was not active.");
+  await selectPdf("sign", "sample.pdf");
+  await selectPdf("verify", "sample.pdf");
+  await checkRefresh("sign");
+  assert.equal(await evaluate("document.getElementById('verify-preview').hidden"), false);
+  await checkRefresh("verify");
+  await evaluate("document.querySelector('nav a[href=\"/pdf-to-word\"]').click()");
+  await until(() => evaluate("location.pathname === '/pdf-to-word' && document.readyState === 'complete' && !!document.getElementById('convert-form')"), "Converter link failed.");
   const inspectCells = `
 import json, sys, zipfile
 from xml.etree import ElementTree as ET
@@ -180,6 +179,8 @@ print(json.dumps(rows))
     assert.deepEqual(JSON.parse(rows), expected);
   }
   console.log("PASS: digital, scanned, and merged tables download with correct cells and no floating images.");
+  await evaluate("document.querySelector('nav a[href=\"/#sign\"]').click()");
+  await until(() => evaluate("location.pathname === '/' && location.hash === '#sign' && document.readyState === 'complete' && !!document.getElementById('sign-form')"), "Return to signing failed.");
   for (const [action, title] of [["sign", "Document signed"], ["verify", "Verified"]]) {
     await selectPdf(action, "sample.pdf");
     await evaluate(`document.getElementById('${action}-submit').click()`);

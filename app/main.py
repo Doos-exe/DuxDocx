@@ -100,6 +100,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     def index():
         return FileResponse(STATIC_DIR / "index.html")
 
+    @application.get("/pdf-to-word", include_in_schema=False)
+    def pdf_to_word():
+        return FileResponse(STATIC_DIR / "pdf-to-word.html")
+
     @application.get("/database", include_in_schema=False)
     def database():
         return FileResponse(STATIC_DIR / "database.html")

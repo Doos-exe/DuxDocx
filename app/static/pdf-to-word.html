@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Convert a PDF to an editable Word document on this computer.">
+  <title>PDF to Word — DuxDocx</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#converter">Skip to PDF converter</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand header-brand" href="/" aria-label="DuxDocx home">
+        <img src="/static/draft-logo.svg" alt="" width="32" height="32">
+        <span class="wordmark">Dux<em>Docx</em></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/#about">About</a>
+        <a href="/database">Database</a>
+        <a href="/pdf-to-word" aria-current="page">PDF to Word</a>
+        <a href="/#sign">Sign a PDF</a>
+      </nav>
+    </div>
+  </header>
+  <main id="converter" class="tool-page">
+    <div class="converter-layout">
+      <div class="converter-intro">
+        <h1>PDF to Word</h1>
+        <p class="section-intro">Convert a PDF to Word for free on this computer.</p>
+        <dl class="format-notes">
+          <div><dt>Formatting</dt><dd>Text flows in Word paragraphs. Recognized tables have editable rows and cells.</dd></div>
+          <div><dt>Scans</dt><dd>Clear, ruled tables can be read locally with English OCR. Other scanned content stays in the picture.</dd></div>
+          <div><dt>Signature</dt><dd>The signature applies only to the original PDF.</dd></div>
+        </dl>
+      </div>
+      <article class="tool-card convert-tool" aria-labelledby="convert-title">
+        <div class="tool-heading">
+          <h2 id="convert-title">Convert a PDF</h2>
+        </div>
+        <form id="convert-form" class="upload-panel" novalidate>
+          <input class="visually-hidden" type="file" id="convert-file" name="file" accept=".pdf,application/pdf" aria-label="Choose a PDF to convert" aria-describedby="convert-selection convert-hint" tabindex="-1">
+          <div class="drop-prompt" id="convert-prompt">
+            <svg class="upload-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 7v2M19 7l-5-5H5v20h14v-3M14 2v5h5"/><path d="M8 16h10m-4-4 4 4-4 4"/></svg>
+            <p>Drop a PDF to convert</p>
+          </div>
+          <div class="file-preview" id="convert-preview" hidden>
+            <p class="preview-note"><a id="convert-preview-link" target="_blank" rel="noopener noreferrer">Preview PDF in a new tab <span aria-hidden="true">↗</span></a></p>
+          </div>
+          <section id="convert-result" class="result" role="status" aria-live="polite" aria-atomic="true" hidden></section>
+          <div class="panel-bottom">
+            <p id="convert-selection" class="selection" aria-live="polite"></p>
+            <div class="panel-actions">
+              <button type="button" class="button choose-file" id="convert-choose">Choose a PDF</button>
+              <button type="submit" class="button button-primary" id="convert-submit" hidden>Convert to Word</button>
+              <a class="button button-primary" id="convert-download" hidden>Download DOCX <span aria-hidden="true">↓</span></a>
+              <button type="button" class="button refresh-file" id="convert-refresh" aria-label="Refresh conversion and clear its file" title="Clear this file" disabled>Refresh <span aria-hidden="true">↻</span></button>
+            </div>
+            <p id="convert-hint" class="hint">Up to 10 MB · 50 pages</p>
+          </div>
+        </form>
+      </article>
+    </div>
+    <noscript><p>Enable JavaScript to convert a PDF to Word.</p></noscript>
+  </main>
+  <footer class="site-footer">
+    <a class="brand" href="/" aria-label="DuxDocx home"><span class="wordmark">Dux<em>Docx</em></span></a>
+  </footer>
+</body>
+</html>

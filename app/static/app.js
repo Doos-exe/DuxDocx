@@ -34,6 +34,7 @@ function validateFile(file) {
 for (const action of ["sign", "verify", "convert"]) {
   const byId = (suffix) => document.getElementById(action + "-" + suffix);
   const form = byId("form");
+  if (!form) continue;
   const input = byId("file");
   const result = byId("result");
   const selection = byId("selection");
@@ -260,6 +261,9 @@ for (const eventName of ["dragover", "drop"]) {
 function setupNavigation() {
   const hero = document.querySelector(".hero-brand");
   const header = document.querySelector(".header-brand .wordmark");
+  const markSlot = document.querySelector(".hero-mark");
+  const mark = markSlot.querySelector("img");
+  const headerMark = document.querySelector(".header-brand img");
   const about = document.getElementById("about");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const floating = element("div", undefined, "brand flying-brand");
@@ -276,8 +280,12 @@ function setupNavigation() {
   function measure() {
     const start = hero.getBoundingClientRect();
     const end = header.getBoundingClientRect();
+    const from = markSlot.getBoundingClientRect();
+    const to = headerMark.getBoundingClientRect();
     const headerHeight = document.querySelector(".site-header").offsetHeight;
     geometry = {
+      markX: to.left - from.left, markY: to.top - (from.top + window.scrollY),
+      markScale: to.width / from.width,
       startX: start.left, startY: start.top + window.scrollY,
       endX: end.left, endY: end.top,
       hasHeaderWordmark: end.width > 0,
@@ -294,6 +302,17 @@ function setupNavigation() {
     if (!geometry) return;
     const scrollY = Math.max(0, window.scrollY);
     const progress = Math.min(1, scrollY / geometry.distance);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    document.body.classList.toggle("mark-undocked", !motion.matches && progress < 1);
+    document.body.classList.toggle("mark-docked", !motion.matches && progress === 1);
+    if (!motion.matches && progress > 0 && progress < 1) {
+      const x = geometry.markX * ease;
+      const y = (geometry.markY + scrollY) * ease;
+      const scale = 1 + (geometry.markScale - 1) * ease;
+      mark.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    } else {
+      mark.style.transform = "";
+    }
     const animate = !motion.matches && geometry.hasHeaderWordmark;
     const inFlight = animate && progress > 0 && progress < 1;
     document.body.classList.toggle("logo-at-home", animate && progress === 0);
@@ -301,7 +320,6 @@ function setupNavigation() {
     document.body.classList.toggle("logo-docked", animate && progress === 1);
     floating.hidden = !inFlight;
     if (inFlight) {
-      const ease = 1 - Math.pow(1 - progress, 3);
       const x = geometry.startX + (geometry.endX - geometry.startX) * ease;
       const startY = geometry.startY - scrollY;
       const y = startY + (geometry.endY - startY) * ease;
@@ -383,4 +401,12 @@ function setupNavigation() {
   updateMotionControl();
 }
 
-setupNavigation();
+if (document.querySelector(".hero-brand")) {
+  // Keep bookmarks to the former converter section working.
+  function redirectConverterBookmark() {
+    if (location.hash === "#docx") location.replace("/pdf-to-word");
+  }
+  redirectConverterBookmark();
+  window.addEventListener("hashchange", redirectConverterBookmark);
+  setupNavigation();
+}

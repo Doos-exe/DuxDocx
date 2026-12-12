@@ -471,9 +471,18 @@ class ConversionAPITests(unittest.TestCase):
             self.assertIn("too long", response.json()["detail"])
         self.assertEqual(self.upload().status_code, 200)
 
-    def test_docx_navigation_opens_conversion_section(self):
-        html = self.client.get("/").text
-        self.assertIn('href="#docx" data-nav="docx"', html)
+    def test_pdf_to_word_has_its_own_page(self):
+        home = self.client.get("/").text
+        self.assertIn('href="/pdf-to-word"', home)
+        self.assertIn('id="sign-form"', home)
+        self.assertNotIn('id="convert-form"', home)
+        self.assertIn('href="/pdf-to-word"', self.client.get("/database").text)
+        response = self.client.get("/pdf-to-word")
+        self.assertEqual(response.status_code, 200)
+        html = response.text
+        self.assertIn('href="/pdf-to-word" aria-current="page"', html)
+        self.assertNotIn('id="sign-form"', html)
+        self.assertNotIn('id="verify-form"', html)
         self.assertIn('id="convert-form"', html)
         self.assertNotIn('id="convert-mode"', html)
         self.assertIn('id="convert-download"', html)
